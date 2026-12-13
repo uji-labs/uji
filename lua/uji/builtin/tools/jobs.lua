@@ -2,19 +2,6 @@ local field = require("uji.builtin.tools.field")
 local jobs = require("uji.core.jobs")
 local ui = require("uji.core.ui")
 
-local OUTPUT = {
-    type = "object",
-    properties = {
-        id = { type = "integer", description = "The job id run_command gave.", minimum = 1 },
-        wait = {
-            type = "boolean",
-            description = "Wait for the job to end, then return what it printed. Streams its output while it runs.",
-        },
-    },
-    required = { "id" },
-    additionalProperties = false,
-}
-
 local PARAMETERS = {
     type = "object",
     properties = {
@@ -40,22 +27,14 @@ end
 
 uji.tool.add("job_output", {
     description = "Read what a background job printed since the last time you read it, with its status and exit "
-        .. "code. Pass `wait` to wait for a running job to end, which returns as soon as it does and streams "
-        .. "its output while it runs. uji sends you a job's output when the job ends, so do not sleep or loop "
-        .. "waiting.",
-    parameters = OUTPUT,
+        .. "code. uji sends you a job's output when the job ends, so do not sleep or loop waiting.",
+    parameters = PARAMETERS,
     subject = subject,
     policy = "allow",
     display = { label = "Output", question = "Read the output of a background job?" },
-    run = function(args, ctx)
+    run = function(args)
         local job, err = lookup(args)
-        if not job then
-            return err
-        end
-        if args.wait == true then
-            jobs.wait(job, ctx.progress)
-        end
-        return jobs.output(job)
+        return job and jobs.output(job) or err
     end,
 })
 

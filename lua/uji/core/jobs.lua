@@ -82,7 +82,7 @@ local function result(job, text)
 end
 
 local function ongoing()
-    return "It keeps running. End your turn; uji sends you its output when it ends, or wait for it with job_output and wait = true."
+    return "It keeps running. End your turn; uji sends you its output when it ends."
 end
 
 local function excerpt(title, job)
@@ -256,20 +256,6 @@ function M.stop(job)
     end
     kill(job, "stopped")
     return true
-end
-
-function M.wait(job, progress)
-    local seen = job.seen
-    while job.state == "running" do
-        local lines, _, now = job.capture:since(seen)
-        seen = now
-        if progress then
-            for _, line in ipairs(lines) do
-                progress(line)
-            end
-        end
-        sys.sleep(0.05)
-    end
 end
 
 function M.output(job)

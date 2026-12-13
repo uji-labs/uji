@@ -7,9 +7,7 @@ the model. A command becomes a background job in one of three ways:
   and watch builds.
 - A command still running at its timeout moves to the background instead of
   stopping. The timeout is 120 seconds unless the model gives its own. A
-  command that starts with `sleep` stops at its timeout instead, and a bare
-  `sleep` of two seconds or more is refused: the model waits with
-  `job_output` instead.
+  command that starts with `sleep` stops at its timeout instead.
 - You press Ctrl+Z while the command runs, and the model's turn carries on at
   once.
 
@@ -19,9 +17,9 @@ code and the output it printed since the model last read it. If no turn is
 running, uji starts one so the model can react; otherwise the report goes with
 the next turn. A job that you or the model stop starts no turn.
 
-The model reads a job that is still running with the `job_output` tool, waits
-for one with `wait = true`, which returns as soon as the job ends, and stops it
-with `stop_job`. `/jobs` opens a list under the input, running ones first, with a
+The model reads a job that is still running with the `job_output` tool, and
+stops it with `stop_job`. A job's result reaches the model on its own, so
+nothing has to be waited for. `/jobs` opens a list under the input, running ones first, with a
 title that counts them and a hint that names the keys. Tapping the count on the
 status line opens the same list, and tapping it again closes it; typing or Esc
 closes it too.

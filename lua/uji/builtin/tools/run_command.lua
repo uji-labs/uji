@@ -2,14 +2,6 @@ local field = require("uji.builtin.tools.field")
 local jobs = require("uji.core.jobs")
 local process = require("uji.core.system.process")
 
-local UNITS = { s = 1, m = 60, h = 3600, d = 86400 }
-
-local function waiting(command)
-    local amount, unit = command:match("^%s*sleep%s+([%d%.]+)([smhd]?)%s*$")
-    local seconds = tonumber(amount)
-    return seconds ~= nil and seconds * UNITS[unit ~= "" and unit or "s"] >= 2
-end
-
 uji.tool.add("run_command", {
     description = "Run a shell command and return its combined stdout and stderr, plus the exit code when it "
         .. "is non-zero. Every command starts in the working directory, so there is no need to `cd` "
@@ -26,8 +18,8 @@ uji.tool.add("run_command", {
         .. "Set `run_in_background` for a dev server, a watch build or anything else you do not need to "
         .. "wait for: it returns at once with a job id. A command still running at its timeout moves to the "
         .. "background instead of being stopped. A background job keeps running while you end your turn, and "
-        .. "uji sends you its output when it ends. To wait for one instead, pass its id with `wait` to "
-        .. "`job_output`; a bare `sleep` of two seconds or more is refused. Stop a job with `stop_job`.",
+        .. "uji sends you its output when it ends, so do not sleep or poll for it. Stop a job with "
+        .. "`stop_job`.",
     parameters = {
         type = "object",
         properties = {
@@ -64,10 +56,6 @@ uji.tool.add("run_command", {
             return missing
         end
         local command = field.text(args, "command")
-        if waiting(command) then
-            return "error: do not wait with sleep; wait for a background job with `job_output` and "
-                .. "`wait = true`, or poll with an `until` loop that exits when ready"
-        end
         local background = args.run_in_background == true
         local job, err = jobs.start({
             command = command,
