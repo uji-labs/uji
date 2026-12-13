@@ -29,7 +29,6 @@ function Batch:init(items)
     self.count = #items
     self.results, self.handles, self.state = {}, {}, {}
     self.wake, self.cancelled = nil, false
-    self.done = sys.promise()
     for index, item in ipairs(items) do
         if item.resolved then
             self.state[index], self.results[index] = "done", item.resolved
@@ -102,18 +101,7 @@ function Batch:cancel(reason)
 end
 
 function Batch:execute()
-    task.spawn(function()
-        local ok, err = pcall(self.run, self)
-        self.done:resolve()
-        if not ok then
-            error(err, 0)
-        end
-    end)
-    return self
-end
-
-function Batch:await()
-    self.done:await()
+    self:run()
     return self.results
 end
 

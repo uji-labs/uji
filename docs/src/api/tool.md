@@ -50,6 +50,10 @@ is left out, and a note at the end of the text says so.
 
 `ctx.progress(line)` shows a line under the running tool while it works.
 
+A batch that runs in parallel asks you about every call before it runs the
+first one. A batch with a sequential tool asks and runs each call in turn, so
+its approvals see what the call before it did.
+
 Raises an error when `run` is missing, `policy` is not one of the three
 values, `subject` is neither a string nor a function, or `execution` is neither
 `"sequential"` nor `"parallel"`.

@@ -156,36 +156,34 @@ function Loop:steer()
     return true
 end
 
-function Loop:refused(call, status, reason)
-    self.agent:tool_completed(call, { text = reason })
+function Loop:refused(status, reason)
     return { resolved = { status = status, reason = reason } }
 end
 
 function Loop:prepare(call)
     if not self.known[call.name] then
         return self:refused(
-            call,
             "failed",
             string.format("error: unknown tool `%s`. Available tools: %s.", call.name, table.concat(self.names, ", "))
         )
     end
     local args, problem = arguments(call.arguments)
     if not args then
-        return self:refused(call, "failed", problem)
+        return self:refused("failed", problem)
     end
     args, problem = self.agent:resolve(call.name, args)
     if not args then
-        return self:refused(call, "failed", problem)
+        return self:refused("failed", problem)
     end
     local decision = self.agent:approve(call.name, args)
     if decision.deny then
-        return self:refused(call, "denied", "denied: " .. decision.deny)
+        return self:refused("denied", "denied: " .. decision.deny)
     end
     local agent = self.agent
     return {
         run = function()
             agent:tool_running(call)
-            return agent:tool_completed(call, agent:run_tool(call, decision.arguments))
+            return agent:run_tool(call, decision.arguments)
         end,
     }
 end
@@ -237,21 +235,32 @@ function Loop:run_tools(calls)
             end,
         }
     end)
+    self.calls = calls
     self.batch = Execution(items)
     self.batch:execute()
-    local results = self.batch:await()
-    local turn = self.agent.turn
-    for index, call in ipairs(calls) do
-        if not (turn and turn.answered[call.id]) then
-            self:result(call, results[index])
-        end
-    end
-    self.batch = nil
+    self:flush()
+    self.calls, self.batch = nil, nil
 end
 
-function Loop:interrupt()
+function Loop:flush(interrupted)
+    local turn = self.agent.turn
+    local results = self.batch.results
+    for index, call in ipairs(self.calls) do
+        local result = results[index]
+        if result and not (turn and turn.answered[call.id]) then
+            if result.status ~= "cancelled" then
+                self:result(call, result)
+            elseif interrupted then
+                self:result(call, { status = "cancelled", reason = interrupted(call) })
+            end
+        end
+    end
+end
+
+function Loop:interrupt(interrupted)
     if self.batch then
         self.batch:cancel("interrupted by the user")
+        self:flush(interrupted)
     end
 end
 
