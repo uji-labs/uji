@@ -18,8 +18,8 @@ uji.provider.add({
         { id = "openai/gpt-oss-20b", context = 131072, output = 65536, reasoning = true, images = false },
         { id = "openai/gpt-oss-safeguard-20b", context = 131072, output = 65536, reasoning = true, images = false },
         { id = "qwen/qwen3.6-27b", context = 131072, output = 16384, reasoning = true, images = true },
-        { id = "qwen/qwen3.8-27b", context = 131042, output = 16384, reasoning = true, images = true },
-        { id = "whisper-large-v3", images = false },
-        { id = "whisper-large-v3-turbo", images = false },
+        { id = "qwen/qwen3.8-27b", context = 131072, output = 16384, reasoning = true, images = true },
+        { id = "whisper-large-v3", context = 448, output = 448, images = false },
+        { id = "whisper-large-v3-turbo", context = 448, output = 448, images = false },
     },
 })

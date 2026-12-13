@@ -33,5 +33,14 @@ uji.provider.add({
         { id = "kimi-k2.7-code", context = 262144, output = 262144, reasoning = true, images = true, efforts = { "high" } },
         { id = "kimi-k2.7-code-highspeed", context = 262144, output = 262144, reasoning = true, images = true, efforts = { "high" } },
         { id = "kimi-k3", context = 1048576, output = 1048576, reasoning = true, images = true },
+        { id = "kimi-k3.1-pro", context = 1048576, output = 1048576, reasoning = true, images = true, efforts = { "low", "high", "max" } },
+        {
+            id = "kimi-k3.1-pro-highspeed",
+            context = 1048576,
+            output = 1048576,
+            reasoning = true,
+            images = true,
+            efforts = { "low", "high", "max" },
+        },
     },
 })

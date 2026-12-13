@@ -16,7 +16,7 @@ uji.provider.add({
         { id = "grok-imagine-image", context = 16000, images = true },
         { id = "grok-imagine-image-2.0", context = 64000 },
         { id = "grok-imagine-image-quality", context = 16000, images = true },
-        { id = "grok-imagine-video", context = 1024, images = true },
+        { id = "grok-imagine-video", images = true },
         { id = "grok-imagine-video-1.5", context = 1024, images = true },
         { id = "grok-imagine-video-1.5-lite", context = 1024, images = true },
     },

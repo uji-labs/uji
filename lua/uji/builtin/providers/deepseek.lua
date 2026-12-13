@@ -26,7 +26,7 @@ uji.provider.add({
     base_url = "https://api.deepseek.com",
     auth_env = { "DEEPSEEK_API_KEY" },
     models = {
-        { id = "deepseek-flash", context = 1000000, output = 393216, reasoning = true, images = true },
-        { id = "deepseek-v4-pro", context = 1000000, output = 393216, reasoning = true, images = false },
+        { id = "deepseek-flash", context = 1048576, output = 393216, reasoning = true, images = true },
+        { id = "deepseek-v4-pro", context = 1048576, output = 393216, reasoning = true, images = false },
     },
 })
