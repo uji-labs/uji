@@ -209,6 +209,7 @@ function Loop:result(call, result)
     end
     value.text = self.agent:after_tool(call.name, value.text or "")
     self.agent:tool_result(call, value)
+    self.written[call.id] = true
     self.messages[#self.messages + 1] = {
         type = "tool",
         tool_call_id = call.id,
@@ -235,19 +236,18 @@ function Loop:run_tools(calls)
             end,
         }
     end)
-    self.calls = calls
+    self.calls, self.written = calls, {}
     self.batch = Execution(items)
     self.batch:execute()
     self:flush()
-    self.calls, self.batch = nil, nil
+    self.calls, self.written, self.batch = nil, nil, nil
 end
 
 function Loop:flush(interrupted)
-    local turn = self.agent.turn
     local results = self.batch.results
     for index, call in ipairs(self.calls) do
         local result = results[index]
-        if result and not (turn and turn.answered[call.id]) then
+        if result and not self.written[call.id] then
             if result.status ~= "cancelled" then
                 self:result(call, result)
             elseif interrupted then
