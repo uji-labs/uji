@@ -296,6 +296,48 @@ it("keeps completed parallel results and cancels only unfinished tools on esc", 
     assert.equal("completed summary", results[2].summary)
 end)
 
+it("gives two calls that share an id different ones", function()
+    local mock = agent.serve(function(round)
+        if round == 0 then
+            return server.events({
+                {
+                    choices = {
+                        {
+                            index = 0,
+                            delta = {
+                                tool_calls = {
+                                    {
+                                        index = 0,
+                                        id = "same",
+                                        type = "function",
+                                        ["function"] = { name = "read_file", arguments = '{"path":"notes.txt"}' },
+                                    },
+                                    {
+                                        index = 1,
+                                        id = "same",
+                                        type = "function",
+                                        ["function"] = { name = "read_file", arguments = '{"path":"notes.txt","limit":1}' },
+                                    },
+                                },
+                            },
+                            finish_reason = uji.json.null,
+                        },
+                    },
+                },
+                { choices = { { index = 0, delta = {}, finish_reason = "tool_calls" } } },
+            })
+        end
+        return server.text("done")
+    end)
+    agent.allow_all()
+    local messages = run(mock.url)
+    local results = list.filtered(messages, function(message)
+        return message.type == "tool"
+    end)
+    assert.equal(2, #results)
+    assert.truthy(results[1].tool_call_id ~= results[2].tool_call_id)
+end)
+
 it("compacts a turn that outgrows its window mid turn", { timeout = 20 }, function()
     local mock = agent.serve(function(round)
         if round == 0 then
@@ -377,7 +419,7 @@ end)
 it("ends the turn when a running tool is interrupted", { timeout = 20 }, function()
     local mock = agent.serve(function(round)
         if round == 0 then
-            return server.tool_calls(0, { { "run_command", '{"command":"sh -c \\"sleep 30\\""}' } })
+            return server.tool_calls(0, { { "run_command", '{"command":"sleep 30"}' } })
         end
         return server.text("done")
     end)
@@ -410,7 +452,7 @@ end)
 it("sends the queued message once the turn is interrupted", { timeout = 20 }, function()
     local mock = agent.serve(function(round)
         if round == 0 then
-            return server.tool_calls(0, { { "run_command", '{"command":"sh -c \\"sleep 30\\""}' } })
+            return server.tool_calls(0, { { "run_command", '{"command":"sleep 30"}' } })
         end
         return server.text("done")
     end)
