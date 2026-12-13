@@ -74,6 +74,17 @@ it("starts a background job and wakes the model when it ends", { timeout = 10 },
     assert.is_nil(ui.flashed, "a finished job joins the chat, not the notices")
 end)
 
+it("waits for a running job with job_output", { timeout = 10 }, function()
+    local mock = script({
+        run({ command = 'sh -c "sleep 0.4; echo ready"', run_in_background = true }),
+        { "job_output", '{"id":1,"wait":true}' },
+    })
+    agent.allow_all()
+    local results = agent.tool_results(agent.run({ url = mock.url }))
+    assert.is_true(has(results[2], "ready"), results[2])
+    assert.is_true(has(results[2], "finished, exit 0"), results[2])
+end)
+
 it("moves a command to the background at its timeout", { timeout = 10 }, function()
     local mock = script({ run({ command = "echo first; sleep 2; echo second", timeout = 1 }) })
     agent.allow_all()
@@ -85,12 +96,16 @@ it("moves a command to the background at its timeout", { timeout = 10 }, functio
     assert.is_true(has(sent(mock), "second"))
 end)
 
-it("stops a sleep at its timeout instead of moving it", { timeout = 10 }, function()
-    local mock = script({ run({ command = "sleep 3", timeout = 1 }) })
+it("refuses to wait with a bare sleep", { timeout = 10 }, function()
+    local mock = script({ run({ command = "sleep 3" }), run({ command = "sleep 0.1" }) })
     agent.allow_all()
-    local result = agent.tool_results(agent.run({ url = mock.url }))[1]
-    assert.equal("error: command timed out after 1s", result)
-    assert.same({}, uji.jobs.list())
+    local results = agent.tool_results(agent.run({ url = mock.url }))
+    assert.equal(
+        "error: do not wait with sleep; wait for a background job with `job_output` and "
+            .. "`wait = true`, or poll with an `until` loop that exits when ready",
+        results[1]
+    )
+    assert.equal("(no output, exit code 0)", results[2])
 end)
 
 it("moves the running command to the background with ctrl z", { timeout = 10 }, function()
@@ -115,7 +130,7 @@ end)
 it("keeps background jobs running when the turn is interrupted", { timeout = 10 }, function()
     local mock = script({
         run({ command = "sleep 1.5; echo later", run_in_background = true }),
-        run({ command = "sleep 5" }),
+        run({ command = 'sh -c "sleep 5"' }),
     })
     agent.allow_all()
     local woken = finished(2)
@@ -134,8 +149,8 @@ end)
 it("stops a job with stop_job and refuses one over the limit", { timeout = 10 }, function()
     uji.jobs.configure({ max = 1 })
     local mock = script({
-        run({ command = "sleep 5", run_in_background = true }),
-        run({ command = "sleep 5", run_in_background = true }),
+        run({ command = 'sh -c "sleep 5"', run_in_background = true }),
+        run({ command = 'sh -c "sleep 5"', run_in_background = true }),
         { "stop_job", '{"id":1}' },
         { "job_output", '{"id":99}' },
     })

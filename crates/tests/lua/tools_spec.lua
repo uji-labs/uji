@@ -203,7 +203,7 @@ it("reports output, exit codes and timeouts from run_command", { timeout = 20 },
         { "run_command", '{"command": "exit 4"}' },
         { "run_command", '{"command": "seq 1 8000"}' },
         { "run_command", '{"command": "pwd"}' },
-        { "run_command", '{"command": "sleep 5", "timeout": 1}' },
+        { "run_command", '{"command": "sleep 5; echo done", "timeout": 1}' },
         { "run_command", '{"command": ""}' },
     })
     assert.equal(8, #results)

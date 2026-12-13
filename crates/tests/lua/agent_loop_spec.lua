@@ -377,7 +377,7 @@ end)
 it("ends the turn when a running tool is interrupted", { timeout = 20 }, function()
     local mock = agent.serve(function(round)
         if round == 0 then
-            return server.tool_calls(0, { { "run_command", '{"command":"sleep 30"}' } })
+            return server.tool_calls(0, { { "run_command", '{"command":"sh -c \\"sleep 30\\""}' } })
         end
         return server.text("done")
     end)
@@ -410,7 +410,7 @@ end)
 it("sends the queued message once the turn is interrupted", { timeout = 20 }, function()
     local mock = agent.serve(function(round)
         if round == 0 then
-            return server.tool_calls(0, { { "run_command", '{"command":"sleep 30"}' } })
+            return server.tool_calls(0, { { "run_command", '{"command":"sh -c \\"sleep 30\\""}' } })
         end
         return server.text("done")
     end)
