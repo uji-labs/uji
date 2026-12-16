@@ -85,14 +85,6 @@ it("moves a command to the background at its timeout", { timeout = 10 }, functio
     assert.is_true(has(sent(mock), "second"))
 end)
 
-it("stops a sleep at its timeout instead of moving it", { timeout = 10 }, function()
-    local mock = script({ run({ command = "sleep 3", timeout = 1 }) })
-    agent.allow_all()
-    local result = agent.tool_results(agent.run({ url = mock.url }))[1]
-    assert.equal("error: command timed out after 1s", result)
-    assert.same({}, uji.jobs.list())
-end)
-
 it("moves the running command to the background with ctrl z", { timeout = 10 }, function()
     local mock = script({ run({ command = "echo go; sleep 1; echo end" }) })
     agent.allow_all()

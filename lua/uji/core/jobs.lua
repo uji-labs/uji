@@ -81,12 +81,8 @@ local function result(job, text)
     return (text == "" and "" or text .. "\n") .. "(exit code " .. job.code .. ")"
 end
 
-local function hint(job)
-    return "Read its output with job_output and id " .. job.id .. "."
-end
-
-local function ongoing(job)
-    return "It keeps running, and uji tells you when it ends. " .. hint(job)
+local function ongoing()
+    return "It keeps running. End your turn; uji sends you its output when it ends."
 end
 
 local function excerpt(title, job)
@@ -95,15 +91,22 @@ local function excerpt(title, job)
 end
 
 local function report(job)
+    local lines, skipped, seen = job.capture:since(job.seen)
+    job.seen = seen
     local head = "Background job " .. job.id .. " (`" .. job.command .. "`) " .. job:status() .. "."
-    return head .. excerpt("Last lines", job) .. hint(job)
+    if skipped > 0 then
+        local saved = job.capture.path and "; the full output is in " .. job.capture.path or ""
+        head = head .. "\n[" .. skipped .. " earlier lines are no longer kept" .. saved .. "]"
+    end
+    local shown = #lines > 0 and table.concat(lines, "\n") or "(no new output)"
+    return head .. "\nOutput:\n" .. shown
 end
 
 local function moved(job, waited)
     local head = waited
             and "Command did not finish within its " .. waited .. "s timeout and was moved to the background as job " .. job.id .. "."
         or "The user moved this command to the background as job " .. job.id .. "."
-    return head .. excerpt("Output so far", job) .. ongoing(job)
+    return head .. excerpt("Output so far", job) .. ongoing()
 end
 
 local function arm(job, seconds, run)
@@ -224,7 +227,7 @@ function M.start(spec)
 end
 
 function M.started(job)
-    return "Started in the background as job " .. job.id .. ". " .. ongoing(job)
+    return "Started in the background as job " .. job.id .. ". " .. ongoing()
 end
 
 function M.background()
@@ -264,6 +267,13 @@ function M.output(job)
         parts[#parts + 1] = "[" .. skipped .. " earlier lines are no longer kept" .. saved .. "]"
     end
     parts[#parts + 1] = #lines > 0 and table.concat(lines, "\n") or "(no new output)"
+    if job.state == "running" then
+        parts[#parts + 1] = "Background job " .. job.id .. " is still running. End your turn; uji sends you its output when it ends."
+    else
+        M.unreported = list.filtered(M.unreported, function(other)
+            return other ~= job
+        end)
+    end
     return table.concat(parts, "\n")
 end
 

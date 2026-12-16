@@ -247,7 +247,7 @@ function Agent:start(system, prompt)
         max_output = model.max_output(),
         cache = model.retention(),
     }
-    local turn = { calls = {}, answered = {} }
+    local turn = { calls = {}, answered = {}, running = {}, cancel_tool = {} }
     self:begin()
     self.turn = turn
     self.task = task.spawn_in(self.ctx, function()
@@ -303,7 +303,7 @@ end
 
 function Agent:tool_running(call)
     if self.turn then
-        self.turn.running = call
+        self.turn.running[call.id] = true
     end
 end
 
@@ -341,8 +341,8 @@ function Agent:tool_result(call, value)
     self:answer(call, value)
     if self.turn then
         self.turn.answered[call.id] = true
-        self.turn.running = nil
-        self.turn.cancel_tool = nil
+        self.turn.running[call.id] = nil
+        self.turn.cancel_tool[call.id] = nil
     end
 end
 
@@ -470,7 +470,7 @@ function Agent:run_tool(call, args)
     end
     if type(result) == "function" then
         if self.turn then
-            self.turn.cancel_tool = result
+            self.turn.cancel_tool[call.id] = result
         end
     elseif result ~= nil then
         return {
@@ -482,6 +482,10 @@ function Agent:run_tool(call, args)
         }
     end
     local value = promise:await()
+    if self.turn then
+        self.turn.cancel_tool[call.id] = nil
+        self.turn.running[call.id] = nil
+    end
     return outcome(value) or { text = tostring(value) }
 end
 
@@ -641,22 +645,23 @@ function Agent:interrupt()
         pcall(self.asking.close, self.asking)
         self.asking = nil
     end
-    if turn and turn.cancel_tool then
-        local ok, err = pcall(turn.cancel_tool)
+    for _, cancel in pairs(turn and turn.cancel_tool or {}) do
+        local ok, err = pcall(cancel)
         if not ok then
             notices.push(sys.message(err))
         end
     end
+    local function reason(call)
+        return turn.running[call.id] and WHILE_RUNNING or BEFORE_RUNNING
+    end
     if turn and turn.loop and turn.loop.interrupt then
-        local ok, err = pcall(turn.loop.interrupt, turn.loop)
+        local ok, err = pcall(turn.loop.interrupt, turn.loop, reason)
         if not ok then
             notices.push(sys.message(err))
         end
     end
     self:clear_stream()
-    self:answer_open(function(call)
-        return turn.running == call and WHILE_RUNNING or BEFORE_RUNNING
-    end)
+    self:answer_open(reason)
     self:append({ type = "error", text = "interrupted" })
     self:finish(true)
     self:send_queued()

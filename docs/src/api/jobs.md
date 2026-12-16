@@ -12,13 +12,14 @@ the model. A command becomes a background job in one of three ways:
   once.
 
 While jobs run, the status line counts them, and the list under the input stays
-out of the way until you open it. When a job ends, uji shows a notice and tells
-the model the exit code and the last lines of output. If no turn is running, uji
-starts one so the model can react; otherwise the report goes with the next turn.
-A job that you or the model stop starts no turn.
+out of the way until you open it. When a job ends, uji tells the model its exit
+code and the output it printed since the model last read it. If no turn is
+running, uji starts one so the model can react; otherwise the report goes with
+the next turn. A job that you or the model stop starts no turn.
 
-The model reads a job's output with the `job_output` tool and stops it with
-`stop_job`. `/jobs` opens a list under the input, running ones first, with a
+The model reads a job that is still running with the `job_output` tool, and
+stops it with `stop_job`. A job's result reaches the model on its own, so
+nothing has to be waited for. `/jobs` opens a list under the input, running ones first, with a
 title that counts them and a hint that names the keys. Tapping the count on the
 status line opens the same list, and tapping it again closes it; typing or Esc
 closes it too.

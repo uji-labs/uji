@@ -17,8 +17,9 @@ uji.tool.add("run_command", {
         )
         .. "Set `run_in_background` for a dev server, a watch build or anything else you do not need to "
         .. "wait for: it returns at once with a job id. A command still running at its timeout moves to the "
-        .. "background instead of being stopped. uji tells you when a background job ends, so do not poll "
-        .. "`job_output` for it; read its output then, and stop it with `stop_job`.",
+        .. "background instead of being stopped. A background job keeps running while you end your turn, and "
+        .. "uji sends you its output when it ends, so do not sleep or poll for it. Stop a job with "
+        .. "`stop_job`.",
     parameters = {
         type = "object",
         properties = {
@@ -44,6 +45,7 @@ uji.tool.add("run_command", {
         return field.text(args, "command")
     end,
     policy = "ask",
+    execution = "sequential",
     display = {
         label = "Shell",
         question = "Would you like to run the following command?",
@@ -53,9 +55,10 @@ uji.tool.add("run_command", {
         if missing then
             return missing
         end
+        local command = field.text(args, "command")
         local background = args.run_in_background == true
         local job, err = jobs.start({
-            command = field.text(args, "command"),
+            command = command,
             cwd = uji.session.info().directory,
             timeout = field.count(args, "timeout"),
             background = background,

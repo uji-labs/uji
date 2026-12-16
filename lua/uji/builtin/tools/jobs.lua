@@ -27,7 +27,7 @@ end
 
 uji.tool.add("job_output", {
     description = "Read what a background job printed since the last time you read it, with its status and exit "
-        .. "code. uji tells you when a job ends, so call this then rather than in a loop.",
+        .. "code. uji sends you a job's output when the job ends, so do not sleep or loop waiting.",
     parameters = PARAMETERS,
     subject = subject,
     policy = "allow",
@@ -43,6 +43,7 @@ uji.tool.add("stop_job", {
     parameters = PARAMETERS,
     subject = subject,
     policy = "allow",
+    execution = "sequential",
     display = { label = "Stop", question = "Stop a background job?" },
     run = function(args)
         local job, err = lookup(args)

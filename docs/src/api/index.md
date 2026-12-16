@@ -161,6 +161,7 @@ Every function lives under the global `uji` table. A function that finishes late
 | [`uji.fs.list(path, on_done)`](fs.md#ujifslistpath-on_done) | Lists a directory. |
 | [`uji.fs.glob(pattern, on_done)`](fs.md#ujifsglobpattern-on_done) | Lists the paths that match a pattern. |
 | [`uji.fs.join(base, ...)`](fs.md#ujifsjoinbase-) | Joins parts into one path. |
+| [`uji.data.dir()`](data.md#ujidatadir) | The data directory a plugin keeps its own folders in. |
 | [`uji.data.read(name, on_done)`](data.md#ujidatareadname-on_done) | Reads a plugin's file in the data directory. |
 | [`uji.data.write(name, text, on_done)`](data.md#ujidatawritename-text-on_done) | Writes a plugin's file in the data directory. |
 | [`uji.config.files(folder, opts, on_done)`](config.md#ujiconfigfilesfolder-opts-on_done) | Reads the files in a folder of your config, your packs and, if asked, the project. |

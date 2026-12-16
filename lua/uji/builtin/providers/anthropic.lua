@@ -24,6 +24,14 @@ uji.provider.add({
     models = {
         { id = "claude-fable-5", context = 1000000, output = 128000, reasoning = true, images = true, cache = true },
         { id = "claude-fable-5-1", context = 1000000, output = 128000, reasoning = true, images = true, cache = true },
+        {
+            id = "claude-fable-5-2",
+            context = 1000000,
+            output = 128000,
+            reasoning = true,
+            images = true,
+            efforts = { "low", "medium", "high", "xhigh", "max" },
+        },
         { id = "claude-haiku-4-5", context = 200000, output = 64000, reasoning = true, images = true, cache = true },
         { id = "claude-haiku-4-5-20251001", context = 200000, output = 64000, reasoning = true, images = true, cache = true },
         { id = "claude-haiku-5-5", context = 1000000, output = 128000, reasoning = true, images = true },
