@@ -185,6 +185,7 @@ The default theme has these styles.
 | `muted` | Secondary text. | `muted` |
 | `dim` | Hints and counts. | `muted`, dim |
 | `faint` | The model's thinking. | `muted`, italic, dim |
+| `suggestion` | The next-turn suggestion behind the cursor on the empty input line. | `muted`, italic |
 | `system` | System messages. | `muted`, italic |
 | `code` | Code and maths. | `code` |
 | `accent` | Large headings and the chosen item. | `accent`, bold |

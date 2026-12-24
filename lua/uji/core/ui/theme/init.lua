@@ -11,7 +11,7 @@ local SAVED = "ui.theme"
 local OPTIONS = {
     theme = "theme",
     show_thinking = "boolean",
-    suggest = { enabled = "boolean" },
+    suggest = { enabled = "boolean", next = "boolean" },
 }
 
 local CHECKS = {
@@ -63,6 +63,7 @@ function Theme:init()
     Themes.init(self, { default = default, load = load })
     self.show_thinking = false
     self.suggest_enabled = true
+    self.suggest_next = true
 end
 
 function Theme:configure(opts)
@@ -74,6 +75,9 @@ function Theme:configure(opts)
     end
     if opts.suggest and opts.suggest.enabled ~= nil then
         self.suggest_enabled = opts.suggest.enabled
+    end
+    if opts.suggest and opts.suggest.next ~= nil then
+        self.suggest_next = opts.suggest.next
     end
     self:use(selection, tokens)
 end

@@ -18,6 +18,7 @@ local process = require("uji.core.system.process")
 local render = require("uji.core.ui.render")
 local Stream = require("uji.core.ui.stream")
 local Suggest = require("uji.core.ui.views.suggest")
+local Suggestions = require("uji.core.suggestions")
 local sys = require("uji.sys")
 local task = require("uji.core.task")
 local Jobs = require("uji.core.ui.jobs")
@@ -74,6 +75,7 @@ function Ui:init()
     self.stream = Stream()
     self.reasoning = ""
     self.running = nil
+    self.suggestion = nil
     self.modal = nil
     self.presented = {}
     self.capture = nil
@@ -269,8 +271,50 @@ function Ui:composing()
     return mode == "normal" or mode == "suggest"
 end
 
+function Ui:ghost()
+    if not self.suggestion or not self.theme.suggest_next or self:working() then
+        return nil
+    end
+    if self:mode() ~= "normal" or self.composer:text() ~= "" then
+        return nil
+    end
+    return self.suggestion
+end
+
+function Ui:dismiss_suggestion()
+    local had = self.suggestion ~= nil
+    self.suggestion = nil
+    if had then
+        self:invalidate()
+    end
+    return had
+end
+
+function Ui:accept_suggestion()
+    local ghost = self:ghost()
+    if not ghost then
+        return false
+    end
+    self.suggestion = nil
+    self:set_input(ghost)
+    return true
+end
+
+function Ui:offer_suggestions(items)
+    if not self.theme.suggest_next then
+        return
+    end
+    local first = items and items[1]
+    if not first or self:mode() ~= "normal" or self.composer:text() ~= "" then
+        return
+    end
+    self.suggestion = first
+    self:invalidate()
+end
+
 function Ui:input_changed()
     local value = self.composer:text()
+    self:dismiss_suggestion()
     local modal = self.modal
     if value:sub(1, 1) == "/" and not value:find(" ", 1, true) and self.theme.suggest_enabled then
         if self:mode() == "suggest" then
@@ -506,11 +550,17 @@ function Ui:normal_key(chord)
         return
     end
     if key == "esc" then
+        if self:ghost() then
+            self:dismiss_suggestion()
+            return
+        end
         if self:compacting() or self.composer:text() == "" then
             self:interrupt()
         else
             self:clear_input()
         end
+    elseif key == "tab" then
+        self:accept_suggestion()
     elseif keys.is_char(chord) then
         if keys.typed(chord) then
             self:insert(key)
@@ -748,8 +798,17 @@ function Ui:listen()
             self:take_notices()
         end,
         message_submitted = function()
+            self:dismiss_suggestion()
             self.scroll:to_end()
             self:invalidate()
+        end,
+        suggestions = function(payload)
+            self:offer_suggestions(payload.items)
+        end,
+        before_turn = function(turn)
+            if self.theme.suggest_next then
+                return turn.system .. "\n\n" .. Suggestions.instruction()
+            end
         end,
         stream_delta = function(payload)
             self:delta(payload)

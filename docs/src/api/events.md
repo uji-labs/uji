@@ -98,6 +98,14 @@ A tool call passed approval and started. The payload has `name`.
 
 The model finished its turn, or you interrupted it.
 
+### suggestions
+
+A final reply ended with a `<suggestions>` block of next messages. uji strips
+the block from the reply first, then sends this with `items`, a list of
+strings. A block inside a code fence or in the middle of a line is left in
+the reply, and a tool step never sends this event. The TUI asks for the block
+when `suggest.next` is on.
+
 ### model_changed
 
 The provider or model changed. The payload has `provider` and `model`.

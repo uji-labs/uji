@@ -15,6 +15,10 @@ return ito.view(function()
     local shown = { { near } }
     if composing then
         shown = typed.spans(ctx, { text = near, cursor = line.cursor - from }, { text = styles.input, cursor = styles.cursor })
+        local ghost = ui:ghost()
+        if ghost then
+            shown[#shown + 1] = { ghost, styles.suggestion }
+        end
     end
     return ito.HStack({
         ito.Text(ctx.symbols.input):style(styles.accent):repeating(),
