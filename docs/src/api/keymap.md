@@ -90,7 +90,8 @@ end
 | Ctrl+Z | `background` | normal |
 
 Enter, Esc, Tab, the arrow keys, and `y` and `n` in the approval question work
-without a binding. A binding on one of these keys overrides it.
+without a binding. A binding on one of these keys overrides it. On an empty
+input line, Tab takes the suggested next message before the cursor.
 
 ## Actions
 

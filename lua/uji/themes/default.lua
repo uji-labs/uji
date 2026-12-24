@@ -45,6 +45,7 @@ local function styles(c)
         muted = S({ foreground = c.muted }),
         dim = S({ foreground = c.muted, dim = true }),
         faint = S({ foreground = c.muted, italic = true, dim = true }),
+        suggestion = S({ foreground = c.muted, italic = true }),
         system = S({ foreground = c.muted, italic = true }),
         code = S({ foreground = c.code }),
         accent = S({ foreground = c.accent, bold = true }),

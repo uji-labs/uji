@@ -45,12 +45,13 @@ end)
 
 Parses Markdown into a list of events. Each event is itself a list that starts
 with its kind, one of `"start"`, `"end"`, `"text"`, `"code"`, `"html"`,
-`"math"`, `"break"`, `"rule"` and `"task"`. The details of that event come next,
-then its start and end byte positions in `source`.
+`"math"`, `"break"`, `"rule"`, `"task"` and `"suggestions"`. The details of
+that event come next, then its start and end byte positions in `source`.
 
 Math between `$` and `$`, or `\(` and `\)`, gives a `"math"` event with its TeX
 source and `false`. Math between `$$` and `$$`, or `\[` and `\]`, gives one with
-`true`.
+`true`. A block of raw HTML between `<suggestions>` and `</suggestions>` gives
+one `"suggestions"` event whose detail is the text inside the tags.
 
 ## uji.width(text)
 

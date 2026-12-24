@@ -148,13 +148,48 @@ fn list(stack: &Stack, fields: &[Field<'_>]) {
     }
 }
 
+fn suggestion(block: &str) -> Option<&str> {
+    let rest = block.trim().strip_prefix("<suggestions>")?;
+    Some(match rest.find("</suggestions>") {
+        Some(at) => &rest[..at],
+        None => rest,
+    })
+}
+
 #[function]
 fn markdown(lua: &Lua, source: &str) -> mlua::Result<Table> {
     let source = dollar_math(source);
     stack::build(lua, (), |stack| {
         stack.table(0);
         let mut length = 0;
+        let mut inside = false;
         for (event, range) in Parser::new_ext(&source, EXTENSIONS).into_offset_iter() {
+            if inside {
+                if matches!(event, Event::End(TagEnd::HtmlBlock)) {
+                    inside = false;
+                }
+                continue;
+            }
+            if matches!(event, Event::Start(Tag::HtmlBlock))
+                && let Some(body) = source.get(range.clone()).and_then(suggestion)
+            {
+                let start = position(range.start + 1);
+                let end = position(range.end);
+                list(
+                    stack,
+                    &[
+                        Field::Text("suggestions"),
+                        Field::Text(body),
+                        Field::Nil,
+                        start,
+                        end,
+                    ],
+                );
+                length += 1;
+                stack.set_index(length);
+                inside = true;
+                continue;
+            }
             let Some((kind, first, second)) = describe(&event) else {
                 continue;
             };

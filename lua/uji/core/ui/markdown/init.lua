@@ -394,7 +394,7 @@ function M.settled(events)
             if depth == 0 then
                 closed = event[5]
             end
-        elseif kind == "rule" and depth == 0 then
+        elseif (kind == "rule" or kind == "suggestions") and depth == 0 then
             settled = closed
             closed = event[5]
         end

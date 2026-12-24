@@ -11,6 +11,7 @@ local list = require("uji.utils.list")
 local model = require("uji.core.model")
 local notices = require("uji.core.notices")
 local process = require("uji.core.system.process")
+local suggestions = require("uji.core.suggestions")
 local sys = require("uji.sys")
 local task = require("uji.core.task")
 local title = require("uji.core.agent.title")
@@ -128,6 +129,15 @@ function Agent:finish(turn)
 end
 
 function Agent:append(message)
+    if message.type == "assistant" and type(message.text) == "string" then
+        local text, items = suggestions.split(message.text)
+        if items then
+            message.text = text
+            if #(message.tool_calls or {}) == 0 then
+                event.emit("suggestions", { items = items })
+            end
+        end
+    end
     local _, err = self.session:append(message)
     if err then
         notices.push(err)

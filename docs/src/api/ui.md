@@ -291,6 +291,7 @@ uji.ui.configure({
 | `theme` | A theme name or a theme table. See [Themes](../configuration/themes.md). | `"default"` |
 | `show_thinking` | Show the model's reasoning. `/thinking` toggles it. | `false` |
 | `suggest.enabled` | Show command suggestions when you type `/`. | `true` |
+| `suggest.next` | Ask the model to end its reply with a block of up to three next messages, and show the first in faint text on the empty input line. Tab puts it on the line. | `true` |
 
 The cursor, the spinner, the size of the suggestion list and the words of an
 approval belong to the theme, under `styles`, `symbols`, `limits` and `text`, as
