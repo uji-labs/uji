@@ -250,10 +250,40 @@ fn normalized(path: &Path) -> PathBuf {
 }
 
 #[function(fs)]
-fn resolve(directory: &str, path: &str) -> String {
+async fn resolve(directory: &str, path: &str) -> Result<String, Blocked<std::io::Error>> {
+    let full = Path::new(directory).join(os::expanded(path));
+    io::blocking(move || Ok(access_path(&full).display().to_string())).await
+}
+
+#[function(fs)]
+fn lexical(directory: &str, path: &str) -> String {
     normalized(&Path::new(directory).join(os::expanded(path)))
         .display()
         .to_string()
+}
+
+fn access_path(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for part in path.components() {
+        match (part, out.components().next_back()) {
+            (Component::CurDir, _)
+            | (Component::ParentDir, Some(Component::RootDir | Component::Prefix(_))) => {}
+            (Component::ParentDir, Some(Component::Normal(_))) => {
+                // Removing a symlink before `..` changes the path the OS accesses.
+                let cancel = match std::fs::symlink_metadata(&out) {
+                    Ok(metadata) => metadata.is_dir(),
+                    Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+                };
+                if cancel {
+                    out.pop();
+                } else {
+                    out.push(part);
+                }
+            }
+            _ => out.push(part),
+        }
+    }
+    out
 }
 
 #[function(fs)]
@@ -307,7 +337,7 @@ async fn glob(
         Ok(glob::glob(&full.to_string_lossy())?
             .filter_map(Result::ok)
             .map(|found| {
-                let found = normalized(&found);
+                let found = access_path(&found);
                 let shown = match found.strip_prefix(&base) {
                     Ok(inside) if relative => inside,
                     _ => &found,
@@ -322,6 +352,71 @@ async fn glob(
 #[function(fs)]
 async fn realpath(path: String) -> std::io::Result<String> {
     Ok(tokio::fs::canonicalize(path).await?.display().to_string())
+}
+
+const HOPS: usize = 40;
+
+#[function(fs)]
+async fn canonical(path: String) -> std::io::Result<String> {
+    let mut full = PathBuf::from(path);
+    for hops in 0..=HOPS {
+        match tokio::fs::canonicalize(&full).await {
+            Ok(found) => return Ok(found.display().to_string()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => break,
+        }
+        let Some(name) = full.file_name() else {
+            break;
+        };
+        let Some(dir) = full.parent() else {
+            break;
+        };
+        let dir = if dir.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            dir
+        };
+        let Ok(base) = tokio::fs::canonicalize(dir).await else {
+            break;
+        };
+        let link = base.join(name);
+        if !tokio::fs::symlink_metadata(&link)
+            .await
+            .is_ok_and(|entry| entry.is_symlink())
+        {
+            break;
+        }
+        if hops == HOPS {
+            return Err(std::io::Error::other("symlink loop in path"));
+        }
+        full = base.join(tokio::fs::read_link(&link).await?);
+    }
+
+    let mut head = full.clone();
+    let mut kept = 0;
+    loop {
+        match tokio::fs::canonicalize(&head).await {
+            Ok(found) => {
+                let mut out = found;
+                for part in full.components().skip(full.components().count() - kept) {
+                    match part {
+                        Component::CurDir => {}
+                        Component::ParentDir => {
+                            out.pop();
+                        }
+                        _ => out.push(part),
+                    }
+                }
+                return Ok(out.display().to_string());
+            }
+            Err(error) => {
+                if !head.pop() {
+                    return Err(error);
+                }
+                kept += 1;
+            }
+        }
+    }
 }
 
 async fn delete(path: String, recursive: bool) -> std::io::Result<()> {
