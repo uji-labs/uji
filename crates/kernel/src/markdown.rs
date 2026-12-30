@@ -171,7 +171,7 @@ fn markdown(lua: &Lua, source: &str) -> mlua::Result<Table> {
                 continue;
             }
             if matches!(event, Event::Start(Tag::HtmlBlock))
-                && let Some(body) = source.get(range.clone()).and_then(suggestion)
+                && let Some(body) = source.get(range.start..range.end).and_then(suggestion)
             {
                 let start = position(range.start + 1);
                 let end = position(range.end);

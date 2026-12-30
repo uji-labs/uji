@@ -27,13 +27,17 @@ end
 
 function Stream:text()
     if #self.parts > 0 then
-        rawset(self, "joined", self.joined .. table.concat(self.parts))
+        table.insert(self.parts, 1, self.joined)
+        rawset(self, "joined", table.concat(self.parts))
         rawset(self, "parts", {})
     end
     return self.joined
 end
 
 function Stream:visible()
+    if self.revealed >= self.length then
+        return self:text()
+    end
     return self:text():sub(1, self.revealed)
 end
 

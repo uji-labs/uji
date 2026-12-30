@@ -1,16 +1,9 @@
 local images = require("uji.core.images")
+local chars = require("uji.utils.text").chars
 
 local M = {}
 
 local CHARS_PER_TOKEN = 3.5
-
-local function chars(text)
-    if not text then
-        return 0
-    end
-    local _, count = text:gsub("[^\128-\191]", "")
-    return count
-end
 
 M.chars = chars
 

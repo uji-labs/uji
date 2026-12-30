@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use ito::tty::{self, Terminal};
-use mlua::{AppDataRef, AppDataRefMut, Function, Lua};
+use mlua::{AppDataRef, AppDataRefMut, Function, Lua, Table};
 use tokio::runtime::Runtime;
 use tokio::sync::Notify;
 use tokio::task::LocalSet;
@@ -53,7 +53,7 @@ pub(crate) struct Restart {
 
 pub(crate) struct State {
     pub(crate) args: Vec<String>,
-    pub(crate) layers: Vec<Sources>,
+    pub(crate) layers: Arc<[Sources]>,
     pub(crate) roots: Vec<String>,
     pub(crate) carry: Option<String>,
     pub(crate) clipboard: Option<arboard::Clipboard>,
@@ -165,14 +165,15 @@ fn live(
     boot: Restart,
     terminal: Option<Terminal>,
 ) -> Result<Life, Error> {
-    let layers = vm::layers(sources, &boot.roots);
-    let lua = vm::create(layers.clone(), &boot.roots, debug)?;
+    let layers: Arc<[Sources]> = vm::layers(sources, &boot.roots).into();
+    let lua = vm::create(Arc::clone(&layers), &boot.roots, debug)?;
+    let args = lua.create_sequence_from(boot.args.iter().map(String::as_str))?;
     if let Some(terminal) = terminal {
         tty::provide(&lua, terminal);
     }
     let wake = Arc::new(Notify::new());
     lua.set_app_data(State {
-        args: boot.args.clone(),
+        args: boot.args,
         layers,
         roots: boot
             .roots
@@ -192,7 +193,7 @@ fn live(
         wake: Arc::clone(&wake),
     });
     let local = LocalSet::new();
-    let ran = local.block_on(runtime, start(&lua, entry, boot.args, &wake));
+    let ran = local.block_on(runtime, start(&lua, entry, args, &wake));
     drop(local);
     lua.gc_collect()?;
     let state = lua.remove_app_data::<State>().ok_or(Error::Lost)?;
@@ -206,10 +207,10 @@ fn live(
     })
 }
 
-async fn start(lua: &Lua, entry: &str, args: Vec<String>, wake: &Notify) -> Result<u8, Error> {
+async fn start(lua: &Lua, entry: &str, args: Table, wake: &Notify) -> Result<u8, Error> {
     signals::listen(lua)?;
     let main: Function = vm::require(lua, entry)?;
-    task::start(lua, &main, lua.create_sequence_from(args)?)?;
+    task::start(lua, &main, args)?;
     loop {
         wake.notified().await;
         if let Some(code) = State::of(lua)?.stopped() {

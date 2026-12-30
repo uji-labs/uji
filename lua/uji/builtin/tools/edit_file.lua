@@ -27,8 +27,15 @@ local function replace(text, old, new, all)
 end
 
 local function line_of(text, at)
-    local _, newlines = text:sub(1, at - 1):gsub("\n", "")
-    return newlines + 1
+    local count, index = 1, 1
+    while true do
+        local found = text:find("\n", index, true)
+        if not found or found >= at then
+            return count
+        end
+        count = count + 1
+        index = found + 1
+    end
 end
 
 local function apply(args)

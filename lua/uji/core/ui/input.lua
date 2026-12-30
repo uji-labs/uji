@@ -11,7 +11,8 @@ return ito.view(function()
     local around = ctx.limits.input_rows + 1
     local anchor = composing and line.cursor or 0
     local from = ito.text.line_start(line.text, anchor, around)
-    local near = line.text:sub(from + 1, ito.text.line_end(line.text, anchor, around))
+    local to = ito.text.line_end(line.text, anchor, around)
+    local near = from == 0 and to == #line.text and line.text or line.text:sub(from + 1, to)
     local shown = { { near } }
     if composing then
         shown = typed.spans(ctx, { text = near, cursor = line.cursor - from }, { text = styles.input, cursor = styles.cursor })

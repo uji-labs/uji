@@ -1,14 +1,11 @@
+local chars = require("uji.utils.text").chars
+
 local THRESHOLD = 8192
 local HEAD = 4096
 local TAIL = 1024
 local MARKER = "\n\n[... tool result middle pruned ...]\n\n"
 
 local M = { THRESHOLD = THRESHOLD, HEAD = HEAD, TAIL = TAIL, MARKER = MARKER }
-
-local function count(text)
-    local _, total = text:gsub("[^\128-\191]", "")
-    return total
-end
 
 local function after(text, wanted)
     local seen = 0
@@ -25,7 +22,7 @@ function M.content(text)
     if type(text) ~= "string" then
         return nil
     end
-    local total = count(text)
+    local total = chars(text)
     if total <= THRESHOLD then
         return nil
     end

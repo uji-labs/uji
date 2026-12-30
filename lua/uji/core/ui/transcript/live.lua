@@ -13,6 +13,9 @@ local function split_committed(pending)
     if not at then
         return "", pending
     end
+    if at == #pending then
+        return pending, ""
+    end
     return pending:sub(1, at), pending:sub(at + 1)
 end
 

@@ -2,6 +2,7 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::env::consts::DLL_EXTENSION;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use mlua::{FromLua, IntoLuaMulti, Lua, LuaOptions, MultiValue, StdLib, Table, Value};
 use uji_macros::function;
@@ -122,7 +123,7 @@ fn natives(roots: &[PathBuf]) -> String {
         .join(";")
 }
 
-pub(crate) fn create(layers: Vec<Sources>, roots: &[PathBuf], debug: bool) -> mlua::Result<Lua> {
+pub(crate) fn create(layers: Arc<[Sources]>, roots: &[PathBuf], debug: bool) -> mlua::Result<Lua> {
     let lua = lua(debug);
     lua.globals()
         .get::<Table>("jit")?

@@ -310,7 +310,7 @@ end
 function Agent:assistant_step(message)
     self:clear_stream()
     self:append(message)
-    if self.turn and #message.tool_calls > 0 then
+    if self.turn and #(message.tool_calls or {}) > 0 then
         self.turn.calls = message.tool_calls
         self.turn.answered = {}
     end

@@ -305,7 +305,7 @@ function Loop:run()
         local message = {
             type = "assistant",
             text = answer.text or "",
-            tool_calls = calls,
+            tool_calls = #calls > 0 and calls or nil,
             reasoning = answer.reasoning,
             replay = answer.replay,
             usage = answer.usage,

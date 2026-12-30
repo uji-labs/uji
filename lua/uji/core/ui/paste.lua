@@ -1,6 +1,7 @@
 local class = require("uji.core.class")
 local list = require("uji.utils.list")
 local text = require("ito").text
+local words = require("uji.utils.text")
 
 local Pastes = class()
 
@@ -25,18 +26,18 @@ end
 
 function Pastes:stash(value)
     local tokens = self.theme.tokens
-    local limits, words = tokens.limits, tokens.text
-    local lines = #text.lines(value)
-    local chars = text.length(value)
+    local limits, said = tokens.limits, tokens.text
+    local lines = words.line_count(value)
+    local chars = words.chars(value)
     if lines <= limits.paste_lines and chars <= limits.paste_chars then
         return value
     end
     self.pasted = self.pasted + 1
     local marker
     if lines > limits.paste_lines then
-        marker = string.format(words.pasted_lines, self.pasted, lines)
+        marker = string.format(said.pasted_lines, self.pasted, lines)
     else
-        marker = string.format(words.pasted_chars, self.pasted, chars)
+        marker = string.format(said.pasted_chars, self.pasted, chars)
     end
     return self:add({ marker = marker, content = value })
 end
@@ -70,10 +71,12 @@ function Pastes:expand(value)
     return value
 end
 
-function Pastes:marker_ending_at(value)
+function Pastes:marker_ending_at(value, at)
+    at = at or #value
     for _, entry in ipairs(self.entries) do
-        if value:sub(-#entry.marker) == entry.marker then
-            return entry.id, #entry.marker
+        local size = #entry.marker
+        if value:sub(at - size + 1, at) == entry.marker then
+            return entry.id, size
         end
     end
 end

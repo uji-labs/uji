@@ -1,14 +1,6 @@
 local field = require("uji.builtin.tools.field")
 local words = require("uji.utils.text")
 
-local function line_count(text)
-    local _, newlines = text:gsub("\n", "")
-    if text ~= "" and text:sub(-1) ~= "\n" then
-        return newlines + 1
-    end
-    return newlines
-end
-
 uji.tool.add("write_file", {
     description = "Write a file from scratch, creating parent directories as needed. This replaces the entire "
         .. "file, so use it for new files only. To change an existing file use `edit_file` instead - "
@@ -56,7 +48,7 @@ uji.tool.add("write_file", {
             return "error: " .. err
         end
         local verb = written.created and "created" or "overwrote"
-        local lines = line_count(content)
+        local lines = words.line_count(content)
         return {
             text = string.format("%s %s (%d lines)", verb, path, lines),
             diff = before and uji.diff(before, content, path),

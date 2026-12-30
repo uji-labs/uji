@@ -23,6 +23,7 @@ local sys = require("uji.sys")
 local task = require("uji.core.task")
 local Jobs = require("uji.core.ui.jobs")
 local Theme = require("uji.core.ui.theme")
+local words = require("uji.utils.text")
 
 local FRAME = 1 / 60
 local SCROLL_LINES = 3
@@ -618,14 +619,14 @@ function Ui:flash(message, seconds, kind)
 end
 
 function Ui:copy(value)
-    local count = #ito.text.lines(value)
-    local words = self.theme.tokens.text
+    local count = words.line_count(value)
+    local tokens = self.theme.tokens.text
     if sys.clipboard.set(value) then
-        notices.push(string.format(words.copied, count))
+        notices.push(string.format(tokens.copied, count))
         return
     end
     self.screen:write("\27]52;c;" .. sys.base64.encode(value) .. "\7")
-    notices.push(string.format(words.copied_terminal, count))
+    notices.push(string.format(tokens.copied_terminal, count))
 end
 
 function Ui:mouse(incoming)

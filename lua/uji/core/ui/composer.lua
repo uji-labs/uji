@@ -40,7 +40,7 @@ function Composer:attach(image)
 end
 
 function Composer:backspace()
-    local id, width = self.pastes:marker_ending_at(self.line.text:sub(1, self.line.cursor))
+    local id, width = self.pastes:marker_ending_at(self.line.text, self.line.cursor)
     if id then
         self.pastes:forget(id)
         self:edit(function(line)

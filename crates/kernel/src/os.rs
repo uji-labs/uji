@@ -117,16 +117,16 @@ fn executable() -> Option<String> {
 }
 
 #[constant(os)]
-fn argv(state: &State) -> Vec<String> {
-    state.args.clone()
+fn argv(state: &State) -> &[String] {
+    &state.args
 }
 
 #[constant(os)]
-fn roots(state: &State) -> Vec<String> {
-    state.roots.clone()
+fn roots(state: &State) -> &[String] {
+    &state.roots
 }
 
 #[constant(os)]
-fn carry(state: &State) -> Option<String> {
-    state.carry.clone()
+fn carry(state: &State) -> Option<&str> {
+    state.carry.as_deref()
 }

@@ -45,14 +45,13 @@ local function context_tokens(spent)
 end
 
 local function encode(message)
-    local copy = tables.copy(message)
-    if copy.type == "assistant" and copy.tool_calls and #copy.tool_calls == 0 then
-        copy.tool_calls = nil
+    if message.type == "assistant" and message.tool_calls and #message.tool_calls == 0 then
+        return sys.json.encode(tables.with(message, "tool_calls", nil))
     end
-    if copy.type == "compaction" then
-        copy.files = sys.json.array(copy.files or {})
+    if message.type == "compaction" then
+        return sys.json.encode(tables.with(message, "files", sys.json.array(message.files or {})))
     end
-    return sys.json.encode(copy)
+    return sys.json.encode(message)
 end
 
 local Session = class()

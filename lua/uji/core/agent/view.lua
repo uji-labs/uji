@@ -67,16 +67,23 @@ local function paired(messages)
             local kept = list.filtered(calls, function(call)
                 return answered[call.id] == true
             end)
-            local ids = {}
-            for _, call in ipairs(kept) do
-                ids[call.id] = true
-            end
-            if #kept > 0 or (message.text or "") ~= "" then
-                out[#out + 1] = tables.with(message, "tool_calls", #kept > 0 and kept or nil)
-            end
-            for at = index + 1, last do
-                if ids[messages[at].tool_call_id] then
+            if #kept == #calls then
+                out[#out + 1] = message
+                for at = index + 1, last do
                     out[#out + 1] = messages[at]
+                end
+            else
+                local ids = {}
+                for _, call in ipairs(kept) do
+                    ids[call.id] = true
+                end
+                if #kept > 0 or (message.text or "") ~= "" then
+                    out[#out + 1] = tables.with(message, "tool_calls", #kept > 0 and kept or nil)
+                end
+                for at = index + 1, last do
+                    if ids[messages[at].tool_call_id] then
+                        out[#out + 1] = messages[at]
+                    end
                 end
             end
             index = last + 1

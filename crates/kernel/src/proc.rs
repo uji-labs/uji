@@ -101,6 +101,22 @@ async fn pipe(reader: impl AsyncRead + Unpin, stream: Stream, lines: mpsc::Unbou
         };
         let len = available.len();
         let ended = memchr::memchr(NEWLINE, available);
+        if buffer.is_empty()
+            && let Some(at) = ended
+        {
+            let line = &available[..at];
+            let line = if line.last() == Some(&RETURN) {
+                &line[..line.len() - 1]
+            } else {
+                line
+            };
+            let text = String::from_utf8_lossy(line).into_owned();
+            reader.consume(at + 1);
+            if lines.send(Line { stream, text }).is_err() {
+                return;
+            }
+            continue;
+        }
         buffer.extend_from_slice(ended.map_or(available, |at| &available[..at]));
         let consumed = ended.map_or(len, |at| at + 1);
         reader.consume(consumed);

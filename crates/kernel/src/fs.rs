@@ -130,9 +130,10 @@ impl Window {
             };
             number = number.saturating_add(1);
             if wanted {
-                excerpt
-                    .lines
-                    .push(String::from_utf8_lossy(&line).into_owned());
+                let bytes = std::mem::take(&mut line);
+                let text = String::from_utf8(bytes)
+                    .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned());
+                excerpt.lines.push(text);
                 if truncated {
                     excerpt.cut.push(excerpt.lines.len());
                 }

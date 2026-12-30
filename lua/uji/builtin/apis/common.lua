@@ -156,11 +156,19 @@ local function strict_node(schema)
     return out
 end
 
+local STRICT = setmetatable({}, { __mode = "k" })
+
 function M.strict(parameters)
     if type(parameters) ~= "table" or parameters.type ~= "object" then
         return nil
     end
-    return strict_node(parameters)
+    local found = STRICT[parameters]
+    if found ~= nil then
+        return found or nil
+    end
+    local out = strict_node(parameters)
+    STRICT[parameters] = out or false
+    return out
 end
 
 return M
