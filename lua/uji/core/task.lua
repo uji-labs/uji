@@ -1,4 +1,5 @@
 local list = require("uji.utils.list")
+local scope = require("uji.core.scope")
 local sys = require("uji.sys")
 
 local M = {}
@@ -13,40 +14,76 @@ M.unpack = function(values, from)
 end
 
 local contexts = setmetatable({}, { __mode = "k" })
+local scopes = setmetatable({}, { __mode = "k" })
 
 function M.ctx()
     return contexts[coroutine.running()] or {}
 end
 
+scope.reader(function()
+    return scopes[coroutine.running()]
+end)
+
 local function inherit(fn, ctx)
     ctx = ctx or contexts[coroutine.running()]
-    if not ctx then
+    local active = scope.current()
+    if not ctx and not active then
         return fn
     end
     return function(...)
-        contexts[coroutine.running()] = ctx
+        local current = coroutine.running()
+        if ctx then
+            contexts[current] = ctx
+        end
+        if active then
+            scopes[current] = active
+        end
         return fn(...)
     end
 end
 
+local function launch(ctx, fn, ...)
+    local active = scope.current()
+    local task = sys.task.spawn(inherit(fn, ctx), ...)
+    if active then
+        active:effect(function()
+            task:cancel()
+        end)
+    end
+    return task
+end
+
 function M.spawn(fn, ...)
-    return sys.task.spawn(inherit(fn), ...)
+    return launch(nil, fn, ...)
 end
 
 function M.spawn_in(ctx, fn, ...)
-    return sys.task.spawn(inherit(fn, ctx), ...)
+    return launch(ctx, fn, ...)
 end
 
 function M.schedule(fn, ...)
     local args = pack(...)
+    local active = scope.current()
     local run = inherit(function()
         fn(table.unpack(args, 1, args.n))
     end)
+    local function start()
+        if active and active.closed then
+            return
+        end
+        local task = sys.task.spawn(run)
+        if active then
+            active:effect(function()
+                task:cancel()
+            end)
+        end
+        return task
+    end
     if M.held then
-        M.held[#M.held + 1] = run
+        M.held[#M.held + 1] = start
         return
     end
-    sys.task.spawn(run)
+    start()
 end
 
 function M.hold()
@@ -56,17 +93,17 @@ end
 function M.release()
     local held = M.held or {}
     M.held = nil
-    for _, run in ipairs(held) do
-        sys.task.spawn(run)
+    for _, start in ipairs(held) do
+        start()
     end
 end
 
 function M.defer(seconds, fn, ...)
     local args = pack(...)
-    local task = sys.task.spawn(inherit(function()
+    local task = launch(nil, function()
         sys.sleep(seconds)
         fn(table.unpack(args, 1, args.n))
-    end))
+    end)
     return function()
         task:cancel()
     end
@@ -111,7 +148,7 @@ function M.sequence()
     local function run(fn)
         local before, done = last, sys.promise()
         last, queued = done, queued + 1
-        sys.task.spawn(inherit(function()
+        launch(nil, function()
             if before then
                 before:await()
             end
@@ -121,7 +158,7 @@ function M.sequence()
             if not ok then
                 error(err, 0)
             end
-        end))
+        end)
     end
     return run, busy
 end
@@ -135,9 +172,9 @@ function M.callback(run)
         end
         local args = pack(...)
         args.n = count - 1
-        local task = sys.task.spawn(inherit(function()
+        local task = launch(nil, function()
             last(run(table.unpack(args, 1, args.n)))
-        end))
+        end)
         return function()
             task:cancel()
         end

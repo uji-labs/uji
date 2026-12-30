@@ -41,6 +41,7 @@
   - [uji.ui](api/ui.md)
   - [uji.context](api/context.md)
   - [Events](api/events.md)
+  - [uji.plugin and uji.service](api/plugin.md)
   - [uji.session](api/session.md)
   - [uji.input](api/input.md)
   - [uji.model](api/model.md)

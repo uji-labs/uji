@@ -1,6 +1,7 @@
 local class = require("uji.core.class")
 local ito = require("ito")
 local list = require("uji.utils.list")
+local scope = require("uji.core.scope")
 
 local DEFAULT_PRIORITY = 50
 
@@ -42,6 +43,9 @@ function Registry:add(name, value, opts)
         end
     end
     self.entries = list.inserted(self.entries, at, entry)
+    scope.record(function()
+        self:drop_entry(entry)
+    end)
     return Handle(self, entry)
 end
 

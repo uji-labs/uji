@@ -1,3 +1,6 @@
+local scope = require("uji.core.scope")
+local service = require("uji.core.service")
+local tables = require("uji.core.tables")
 local task = require("uji.core.task")
 
 local WARNING_SECONDS = 6
@@ -9,6 +12,7 @@ local M = {
     registries = setmetatable({}, { __mode = "k" }),
     cleanups = {},
     deprecations = {},
+    scopes = {},
 }
 
 function M.current()
@@ -45,18 +49,36 @@ function M.on_unload(cleanup)
     end
 end
 
+local function component_of(name, declared)
+    if type(declared) ~= "table" or type(declared.setup) ~= "function" then
+        return nil
+    end
+    local spec = tables.copy(declared)
+    spec.name = spec.name or name
+    return spec
+end
+
 function M.run(name, path, fn, ...)
     if not M.loaded[name] then
         M.order[#M.order + 1] = name
     end
     M.loaded[name] = { name = name, path = path }
+    local parent = scope.current()
+    local active = parent and parent:child(name) or scope.new(name)
+    M.scopes[name] = active
     M.stack[#M.stack + 1] = name
-    local results = task.pack(pcall(fn, ...))
+    local results = scope.run(active, fn, ...)
     M.stack[#M.stack] = nil
     if not results[1] then
+        active:dispose()
+        M.scopes[name] = nil
         error(results[2], 0)
     end
     M.declared(name, results[2])
+    local declared = component_of(name, results[2])
+    if declared then
+        results[2] = service.component(declared, active)
+    end
     return task.unpack(results, 2)
 end
 
@@ -81,6 +103,11 @@ end
 function M.unload(name)
     if not M.loaded[name] then
         return false
+    end
+    local active = M.scopes[name]
+    M.scopes[name] = nil
+    if active then
+        active:dispose()
     end
     for registry in pairs(M.registries) do
         registry:drop_owner(name)

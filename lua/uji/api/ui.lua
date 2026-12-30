@@ -11,6 +11,7 @@ local markdown = require("uji.core.ui.markdown")
 local Pick = require("uji.core.ui.views.pick")
 local process = require("uji.core.system.process")
 local Prompt = require("uji.core.ui.views.prompt")
+local scope = require("uji.core.scope")
 local Select = require("uji.core.ui.views.select")
 local task = require("uji.core.task")
 local ui = require("uji.core.ui")
@@ -62,17 +63,21 @@ M.ui = {
             end
         end
         local declared = ui:toolbar(items)
-        return {
+        local handle = {
             remove = function()
                 return ui:remove_toolbar(declared)
             end,
         }
+        scope.record(handle.remove)
+        return handle
     end,
     status = function(content)
         if not (ito.is_view(content) or check.callable(content)) then
             error("uji.ui.status needs a view, or a function that returns one", 2)
         end
-        return ui:status(content)
+        local handle = ui:status(content)
+        scope.record(handle.remove)
+        return handle
     end,
     size = function()
         if ui.screen then
@@ -109,7 +114,7 @@ M.ui = {
             error("uji.ui.overlay needs a function that returns a view", 2)
         end
         local overlay = ui:present(Overlay(content, opts))
-        return {
+        local handle = {
             close = function(_, value)
                 overlay:settle(value)
             end,
@@ -117,6 +122,10 @@ M.ui = {
                 return overlay:wait()
             end,
         }
+        scope.record(function()
+            overlay:close()
+        end)
+        return handle
     end,
     exec = function(cmd)
         ui:exec(process.command(cmd))

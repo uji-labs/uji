@@ -182,6 +182,19 @@ Every function lives under the global `uji` table. A function that finishes late
 | [`uji.pack.list()`](pack.md#ujipacklist) | Returns every directory uji searches for modules and `plugin/` files, starting with your config directory. |
 | [`uji.pack.update()`](pack.md#ujipackupdate) | Pulls every installed git pack and records the new commits in the lock file. |
 
+## Plugins and services
+
+| Name | Does |
+|---|---|
+| [`uji.plugin.list()`](plugin.md#ujipluginlist) | Returns the plugins uji has loaded. |
+| [`uji.plugin.unload(name)`](plugin.md#ujipluginunloadname) | Unloads a plugin and undoes its effects. |
+| [`uji.plugin.reload(name)`](plugin.md#ujipluginreloadname) | Unloads a plugin and loads its file again. |
+| [`uji.plugin.component(spec)`](plugin.md#ujiplugincomponentspec) | Registers a component that runs while the services it injects exist. |
+| [`uji.service.provide(name, value)`](plugin.md#ujiserviceprovidename-value) | Registers a service and returns a table with `remove()`. |
+| [`uji.service.get(name)`](plugin.md#ujiservicegetname) | Returns the value of a service. |
+| [`uji.service.has(name)`](plugin.md#ujiservicehasname) | Returns `true` while a service is provided. |
+| [`uji.service.list()`](plugin.md#ujiservicelist) | Returns the names of the provided services. |
+
 ## Timers and notices
 
 | Name | Does |
