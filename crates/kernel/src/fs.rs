@@ -184,7 +184,7 @@ async fn lines(path: String, window: Window) -> Result<Excerpt, Blocked<std::io:
 }
 
 #[function(fs)]
-async fn write(path: String, data: &[u8], opts: WriteOptions) -> std::io::Result<()> {
+async fn write(path: String, data: &mlua::LuaString, opts: WriteOptions) -> std::io::Result<()> {
     let mut options = tokio::fs::OpenOptions::new();
     options.write(true).create(true);
     if opts.append {
@@ -196,8 +196,9 @@ async fn write(path: String, data: &[u8], opts: WriteOptions) -> std::io::Result
     if let Some(mode) = opts.mode {
         options.mode(mode);
     }
+    let data = data.as_bytes();
     let mut file = options.open(PathBuf::from(path)).await?;
-    file.write_all(data).await?;
+    file.write_all(&data).await?;
     file.flush().await
 }
 

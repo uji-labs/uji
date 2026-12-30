@@ -185,7 +185,10 @@ function OpenAI:read(event, parts)
     if event.usage then
         parts.usage = self:usage(event.usage)
     end
-    for _, piece in ipairs(delta.tool_calls or {}) do
+    if not delta.tool_calls then
+        return
+    end
+    for _, piece in ipairs(delta.tool_calls) do
         local entry = parts:call(piece.index or 0)
         if piece.id then
             entry.id = piece.id

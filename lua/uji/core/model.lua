@@ -189,10 +189,18 @@ function M.overflow(failure)
     return false
 end
 
+local OVERHEADS = setmetatable({}, { __mode = "k" })
+
 local function overhead(request)
     local count = tokens.estimate(request.system or "")
-    if request.tools and #request.tools > 0 then
-        count = count + tokens.estimate(sys.json.encode(request.tools))
+    local tools = request.tools
+    if tools and #tools > 0 then
+        local extra = OVERHEADS[tools]
+        if extra == nil then
+            extra = tokens.estimate(sys.json.encode(tools))
+            OVERHEADS[tools] = extra
+        end
+        count = count + extra
     end
     return count
 end

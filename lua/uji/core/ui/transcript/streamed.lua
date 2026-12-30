@@ -24,14 +24,14 @@ function Streamed:scan(value)
         self.whole = true
         return
     end
-    self.scanned = value:find("\n[^\n]*$") or 0
+    self.scanned = value:find("\n[^\n]*$", self.scanned + 1) or self.scanned
 end
 
 function Streamed:update(value, split, render)
     if self.key == value then
         return
     end
-    if not split or value:sub(1, #self.key) ~= self.key then
+    if not split or #value < #self.key or value:find(self.key, 1, true) ~= 1 then
         self:clear()
     end
     self:scan(value)

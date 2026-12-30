@@ -12,6 +12,7 @@ local Table = require("uji.core.ui.markdown.table")
 local text = ito.text
 
 local MODIFIERS = { "emphasis", "strong", "strikethrough", "link" }
+local SPACE = { " " }
 
 local Block = class()
 
@@ -36,7 +37,10 @@ function Block:push(value, style)
         if word == "" then
             spaced = true
         else
-            self.tokens[#self.tokens + 1] = { text = word, style = style, spaced = spaced and #self.tokens > 0 }
+            if spaced and #self.tokens > 0 then
+                self.tokens[#self.tokens + 1] = SPACE
+            end
+            self.tokens[#self.tokens + 1] = { word, style }
             spaced = true
         end
         at = stop + 1

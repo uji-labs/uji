@@ -15,6 +15,8 @@ local UserMessage = require("uji.core.ui.transcript.user")
 
 local M = {}
 
+local NONE = {}
+
 local function failed(content)
     return content:sub(1, 6) == "error:" or content:sub(1, 7) == "denied:"
 end
@@ -134,7 +136,7 @@ function M.entry(ctx, message, gap, thinking, custom, expanded, toggle, results)
         })
     end
     local body = BODY[message.type]
-    local views = body and body(ctx, message, expanded, toggle, results or {}, custom) or {}
+    local views = body and body(ctx, message, expanded, toggle, results or NONE, custom) or {}
     if custom then
         out[#out + 1] = Custom({ payload = payload(message), fallback = ito.VStack(views) })
         return out

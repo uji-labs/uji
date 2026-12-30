@@ -19,23 +19,30 @@ return ito.view(function(props)
     local toggle = ito.remember(function()
         return toggler(props.open, props.id, scroll)
     end, props.open, props.id, scroll)
-    local answers = props.answers or {}
-    local marks = list.mapped(answers, function(answer)
-        if not answer then
-            return "-"
-        end
-        return open[answer.id] and "1" or "0"
-    end)
-    local views = ito.remember(function()
-        local results = list.mapped(answers, function(answer)
-            return answer
-                and {
-                    message = answer.message,
-                    expanded = open[answer.id] == true,
-                    toggle = toggler(props.open, answer.id, scroll),
-                }
+    local answers = props.answers
+    local key = ""
+    if answers then
+        local marks = list.mapped(answers, function(answer)
+            if not answer then
+                return "-"
+            end
+            return open[answer.id] and "1" or "0"
         end)
+        key = table.concat(marks)
+    end
+    local views = ito.remember(function()
+        local results
+        if answers then
+            results = list.mapped(answers, function(answer)
+                return answer
+                    and {
+                        message = answer.message,
+                        expanded = open[answer.id] == true,
+                        toggle = toggler(props.open, answer.id, scroll),
+                    }
+            end)
+        end
         return rows.entry(ctx, props.message, props.gap, props.thinking, props.custom, expanded, toggle, results)
-    end, ctx, props.message, props.gap, props.thinking, props.custom, expanded, toggle, table.concat(marks))
+    end, ctx, props.message, props.gap, props.thinking, props.custom, expanded, toggle, key)
     return ito.Group(views)
 end)

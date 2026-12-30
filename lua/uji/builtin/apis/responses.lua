@@ -135,8 +135,10 @@ function Responses:input(request)
             end
         elseif item.type == "tool" then
             out[#out + 1] = self:tool(item, request)
-            for _, image in ipairs(item.images or {}) do
-                pending[#pending + 1] = image
+            if item.images then
+                for _, image in ipairs(item.images) do
+                    pending[#pending + 1] = image
+                end
             end
         end
     end

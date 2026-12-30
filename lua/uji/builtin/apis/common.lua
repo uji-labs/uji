@@ -30,7 +30,10 @@ end
 
 function M.map(list, shape)
     local out = uji.json.array({})
-    for _, item in ipairs(list or {}) do
+    if not list then
+        return out
+    end
+    for _, item in ipairs(list) do
         out[#out + 1] = shape(item)
     end
     return out
@@ -60,8 +63,8 @@ function M.translate(messages, shapes, show)
                 flush()
             end
             out[#out + 1] = shape(item)
-            if show and item.type == "tool" then
-                for _, image in ipairs(item.images or {}) do
+            if show and item.type == "tool" and item.images then
+                for _, image in ipairs(item.images) do
                     pending[#pending + 1] = image
                 end
             end

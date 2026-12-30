@@ -25,8 +25,8 @@ end
 function M.files_touched(messages)
     local out, seen = {}, {}
     for _, message in ipairs(messages) do
-        if message.type == "assistant" then
-            for _, call in ipairs(message.tool_calls or {}) do
+        if message.type == "assistant" and message.tool_calls then
+            for _, call in ipairs(message.tool_calls) do
                 local ok, args = pcall(sys.json.decode, call.arguments, { nulls = false })
                 local found = ok and type(args) == "table" and args.path
                 if type(found) == "string" and not seen[found] then

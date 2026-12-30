@@ -23,11 +23,27 @@ impl Formatter for Lossy {
     }
 }
 
+struct Writer(Vec<u8>);
+
+impl io::Write for Writer {
+    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+        if self.0.capacity() < self.0.len() + data.len() {
+            self.0.reserve(data.len() + 32);
+        }
+        self.0.extend_from_slice(data);
+        Ok(data.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
 #[function(json, raise)]
 fn encode(value: &Value) -> Result<String, serde_json::Error> {
-    let mut out = Vec::new();
+    let mut out = Writer(Vec::new());
     value.serialize(&mut serde_json::Serializer::with_formatter(&mut out, Lossy))?;
-    Ok(String::from_utf8(out)
+    Ok(String::from_utf8(out.0)
         .unwrap_or_else(|err| String::from_utf8_lossy(err.as_bytes()).into_owned()))
 }
 

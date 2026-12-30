@@ -160,7 +160,10 @@ function Session:unanswered_calls()
         if message.type == "tool" then
             answered[message.tool_call_id] = true
         elseif message.type == "assistant" then
-            return list.filtered(message.tool_calls or {}, function(call)
+            if not message.tool_calls then
+                return {}
+            end
+            return list.filtered(message.tool_calls, function(call)
                 return not answered[call.id]
             end)
         else

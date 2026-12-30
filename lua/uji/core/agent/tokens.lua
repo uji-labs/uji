@@ -29,13 +29,17 @@ function M.weigh(message)
     local count = chars(M.text(message))
     if message.type == "assistant" then
         count = count + chars(message.reasoning)
-        for _, call in ipairs(message.tool_calls or {}) do
-            count = count + chars(call.name) + chars(call.arguments)
+        if message.tool_calls then
+            for _, call in ipairs(message.tool_calls) do
+                count = count + chars(call.name) + chars(call.arguments)
+            end
         end
     end
     local pictures = 0
-    for _, image in ipairs(message.images or {}) do
-        pictures = pictures + images.tokens(image)
+    if message.images then
+        for _, image in ipairs(message.images) do
+            pictures = pictures + images.tokens(image)
+        end
     end
     return math.ceil(count / CHARS_PER_TOKEN) + pictures
 end

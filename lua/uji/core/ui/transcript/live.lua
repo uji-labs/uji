@@ -8,22 +8,28 @@ local rows = require("uji.core.ui.transcript.rows")
 local Streamed = require("uji.core.ui.transcript.streamed")
 local Thinking = require("uji.core.ui.transcript.thinking")
 
-local function split_committed(pending)
-    local at = pending:find("\n[^\n]*$")
-    if not at then
-        return "", pending
-    end
-    if at == #pending then
-        return pending, ""
-    end
-    return pending:sub(1, at), pending:sub(at + 1)
-end
-
 local Live = class()
 
 function Live:init()
     self.reasoning = Streamed()
     self.pending = Streamed()
+    self.mark = nil
+    self.kept = nil
+end
+
+function Live:split(pending)
+    local at = pending:find("\n[^\n]*$")
+    if not at then
+        self.mark, self.kept = nil, nil
+        return "", pending
+    end
+    local partial = at < #pending and pending:sub(at + 1) or ""
+    if self.mark == at and self.kept and pending:find(self.kept, 1, true) == 1 then
+        return self.kept, partial
+    end
+    local committed = at == #pending and pending or pending:sub(1, at)
+    self.mark, self.kept = at, committed
+    return committed, partial
 end
 
 function Live:items(ui, ctx, after)
@@ -35,7 +41,7 @@ function Live:items(ui, ctx, after)
         self.lead = ito.Spacer():height(ctx.limits.section_gap)
     end
     local custom = event.has("render_message")
-    local committed, partial = split_committed(ui.stream:visible())
+    local committed, partial = self:split(ui.stream:visible())
     self.reasoning:update(thinking and ui.reasoning or "", not custom, function(piece)
         return {
             Custom({ payload = { type = "thinking", text = piece.text }, fallback = Thinking({ text = piece.text }) }),

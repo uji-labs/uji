@@ -10,8 +10,11 @@ local Message = require("uji.core.ui.transcript.message")
 
 local LIVE = {}
 
+local ANSWERS = setmetatable({}, { __mode = "k" })
+
 local function opens_group(message)
-    return message.type == "tool" or (message.type == "assistant" and #(message.tool_calls or {}) > 0)
+    local calls = message.type == "assistant" and message.tool_calls
+    return message.type == "tool" or (calls and #calls > 0) or false
 end
 
 local function before(entries, index)
@@ -28,12 +31,25 @@ local function identity(item)
 end
 
 local function answers(entries, index)
+    local calls = entries[index].message.tool_calls
+    if not calls or #calls == 0 then
+        return nil
+    end
+    local cached = ANSWERS[entries]
+    if not cached then
+        cached = {}
+        ANSWERS[entries] = cached
+    end
+    local found = cached[index]
+    if found ~= nil then
+        return found or nil
+    end
     local last = index
     while entries[last + 1] and entries[last + 1].message.type ~= "assistant" and entries[last + 1].message.type ~= "user" do
         last = last + 1
     end
     local span, at = last - index, 0
-    return list.mapped(entries[index].message.tool_calls or {}, function(call)
+    local listed = list.mapped(calls, function(call)
         for step = 1, span do
             local entry = entries[index + 1 + (at + step - 1) % span]
             if entry.message.type == "tool" and entry.message.tool_call_id == call.id then
@@ -43,6 +59,8 @@ local function answers(entries, index)
         end
         return false
     end)
+    cached[index] = listed
+    return listed
 end
 
 local function claimed(entries, index)
@@ -50,9 +68,14 @@ local function claimed(entries, index)
     for at = index - 1, 1, -1 do
         local message = entries[at].message
         if message.type == "assistant" then
-            return #list.filtered(message.tool_calls or {}, function(call)
-                return call.id == id
-            end) > 0
+            if message.tool_calls then
+                for _, call in ipairs(message.tool_calls) do
+                    if call.id == id then
+                        return true
+                    end
+                end
+            end
+            return false
         elseif message.type == "user" then
             return false
         end
@@ -85,7 +108,7 @@ return ito.view(function()
         return Message({
             message = message,
             id = item.id,
-            answers = message.type == "assistant" and answers(entries, index) or nil,
+            answers = answers(entries, index),
             gap = previous and not (opens_group(previous) and message.type == "tool") and ctx.limits.message_gap or 0,
             thinking = ui.theme.show_thinking,
             custom = event.has("render_message"),
