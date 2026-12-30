@@ -4,6 +4,7 @@ local sys = require("uji.sys")
 local tables = require("uji.core.tables")
 
 local TOOL_RESULT_MAX_CHARS = 2000
+local MAX_OMISSIONS = 3
 
 local SYSTEM = "You are a context summarization assistant. Your task is to read a conversation "
     .. "between a user and an AI assistant, then produce a structured summary following the exact "
@@ -183,7 +184,7 @@ local function complete(text)
         sys.sleep(1)
     end
     if not answer then
-        return nil, failure and tostring(failure.message or failure.kind) or "the model did not answer"
+        return nil, failure or "the model did not answer"
     end
     if answer.hit_limit then
         return nil, "generation hit the token cap and the summary is incomplete"
@@ -193,6 +194,26 @@ local function complete(text)
         return nil, "the model returned an empty summary"
     end
     return summary, answer.usage
+end
+
+local function reason(failure)
+    return type(failure) == "table" and tostring(failure.message or failure.kind) or tostring(failure)
+end
+
+local function condensed(build, messages)
+    local dropped = 0
+    while true do
+        local done, spent = complete(build(messages))
+        if done then
+            return done, spent
+        end
+        if type(spent) == "table" and model.overflow(spent) and dropped < MAX_OMISSIONS and #messages > 1 then
+            dropped = dropped + 1
+            messages = list.sliced(messages, math.floor(#messages / 2) + 1)
+        else
+            return nil, reason(spent)
+        end
+    end
 end
 
 local function history_prompt(messages, previous)
@@ -219,14 +240,16 @@ function M.generate(messages, previous, prefix)
     local summary = "No prior history."
     local usage
     if #messages > 0 then
-        local done, spent = complete(history_prompt(messages, previous))
+        local done, spent = condensed(function(kept)
+            return history_prompt(kept, previous)
+        end, messages)
         if not done then
             return nil, spent
         end
         summary, usage = done, spent
     end
     if prefix and #prefix > 0 then
-        local done, spent = complete(prefix_prompt(prefix))
+        local done, spent = condensed(prefix_prompt, prefix)
         if not done then
             return nil, spent
         end

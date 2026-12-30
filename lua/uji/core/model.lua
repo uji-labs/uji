@@ -10,7 +10,16 @@ local tokens = require("uji.core.agent.tokens")
 
 local DEFAULT_MAX_OUTPUT = 8192
 local NOT_CONFIGURED = "no provider is configured - run /login to set one up"
-local HEADROOM_DIVISOR = 8
+local HEADROOM_DIVISOR = 6
+local OVERFLOW = {
+    "maximum context length",
+    "context_length",
+    "context length",
+    "prompt is too long",
+    "input token count",
+    "too many tokens",
+    "exceeds the maximum number of tokens",
+}
 
 local RANK = {}
 for index, name in ipairs(catalog.EFFORTS) do
@@ -161,6 +170,33 @@ function M.retention()
     return M.current.caches and context.cache or "off"
 end
 
+function M.overflow(failure)
+    if type(failure) ~= "table" or failure.kind ~= "http" then
+        return false
+    end
+    if failure.status ~= 400 and failure.status ~= 413 then
+        return false
+    end
+    if type(failure.message) ~= "string" then
+        return false
+    end
+    local message = failure.message:lower()
+    for _, pattern in ipairs(OVERFLOW) do
+        if message:find(pattern, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+local function overhead(request)
+    local count = tokens.estimate(request.system or "")
+    if request.tools and #request.tools > 0 then
+        count = count + tokens.estimate(sys.json.encode(request.tools))
+    end
+    return count
+end
+
 function M.call(stream, request, reply)
     local promise = sys.promise()
     local handler = {
@@ -207,9 +243,9 @@ function M.stream(request, reply)
     local session = request.ctx.session
     local budget = measured()
     if session and budget and not request.standalone then
-        local used = session:used_tokens()
-        local room = math.max(budget.window - used - math.floor(used / HEADROOM_DIVISOR), 1)
-        request.max_output = math.min(request.max_output or budget.reserve, budget.reserve, room)
+        local prompt = session:used_tokens() + overhead(request)
+        local room = math.max(budget.window - prompt - math.floor(prompt / HEADROOM_DIVISOR), 1)
+        request.max_output = math.min(request.max_output or room, room)
     end
     if request.reasoning == nil then
         request.reasoning = current.reasoning

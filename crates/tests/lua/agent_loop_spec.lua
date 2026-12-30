@@ -614,7 +614,9 @@ it("leaves headroom under the window for the token estimate", { timeout = 20 }, 
     wait.eventually(function()
         return #mock.requests > 0
     end)
-    assert.equal(20000 - 5000 - math.floor(5000 / 8), mock.requests[1].body.max_output_tokens)
+    local tokens = require("uji.core.agent.tokens")
+    local used = tokens.estimate(string.rep("a", 20000))
+    assert.equal(20000 - used - math.floor(used / 6), mock.requests[1].body.max_output_tokens)
 end)
 
 it("asks the summariser for no more than its window has left", { timeout = 20 }, function()
@@ -639,7 +641,9 @@ it("asks the summariser for no more than its window has left", { timeout = 20 },
     wait.eventually(function()
         return #mock.requests > 0
     end)
-    assert.equal(20000 - 15000 - math.floor(15000 / 8), mock.requests[1].body.max_output_tokens)
+    local tokens = require("uji.core.agent.tokens")
+    local used = tokens.estimate(string.rep("a", 60000))
+    assert.equal(math.max(math.max(20000 - used - math.floor(used / 6), 1), 16), mock.requests[1].body.max_output_tokens)
 end)
 
 it("tells how much of the window the conversation may use", function()
@@ -649,7 +653,132 @@ it("tells how much of the window the conversation may use", function()
     agent.provider(mock.url, 10000)
     uji.model.use({ provider = "test", model = "m" })
     assert.equal(10000, uji.session.context().window)
-    assert.equal(9000, uji.session.context().usable)
+    assert.equal(5000, uji.session.context().usable)
+end)
+
+it("knows the errors that mean the context is too long", function()
+    local model = require("uji.core.model")
+    local deepseek =
+        '{"error":{"message":"This model\'s maximum context length is 1048576 tokens. However, you requested 1049646 tokens (659345 in the messages, 390301 in the completion).","type":"invalid_request_error"}}'
+    assert.is_true(model.overflow({ kind = "http", status = 400, message = deepseek }))
+    assert.is_true(model.overflow({ kind = "http", status = 400, message = "prompt is too long: 210000 tokens > 200000 maximum" }))
+    assert.is_true(model.overflow({ kind = "http", status = 413, message = "input token count exceeds the maximum" }))
+    assert.is_false(model.overflow({ kind = "http", status = 400, message = "invalid model" }))
+    assert.is_false(model.overflow({ kind = "http", status = 500, message = "context length" }))
+end)
+
+it("prunes oversized tool results, keeping their head and tail", function()
+    local prune = require("uji.core.agent.prune")
+    assert.is_nil(prune.content(string.rep("a", 8192)))
+    local trimmed = prune.content(string.rep("h", 4096) .. string.rep("m", 30000) .. string.rep("t", 1024))
+    assert.is_not_nil(trimmed)
+    assert.equal(string.rep("h", 4096) .. prune.MARKER .. string.rep("t", 1024), trimmed)
+    local fancy = prune.content("😀" .. string.rep("a", 9000))
+    assert.is_not_nil(fancy)
+    assert.equal(fancy, sys.lossy(fancy), "pruning never cuts a character in half")
+    assert.equal("😀", fancy:sub(1, 4))
+end)
+
+it("prunes and retries when the provider says the context is too long", { timeout = 20 }, function()
+    local body =
+        '{"error":{"message":"This model\'s maximum context length is 100000 tokens. However, you requested 120000 tokens (112000 in the messages, 8000 in the completion)."}}'
+    local turns = 0
+    local mock = server.start(function(request)
+        if not server.has_tools(request) then
+            return server.text("Title")
+        end
+        turns = turns + 1
+        if turns == 1 then
+            return server.status(400, body)
+        end
+        return server.text("done")
+    end)
+    agent.provider(mock.url, 100000)
+    uji.model.use({ provider = "test", model = "m" })
+    uji.context.configure({ compaction = { enabled = false } })
+    app.session:rename("test")
+    app.session:append({ type = "user", text = "start" })
+    app.session:append({ type = "assistant", text = "", tool_calls = { { id = "c1", name = "run_command", arguments = "{}" } } })
+    app.session:append({ type = "tool", tool_call_id = "c1", name = "run_command", content = string.rep("x", 40000) })
+    local finished = sys.promise()
+    uji.on("turn_finished", function()
+        finished:resolve()
+    end)
+    uji.session.submit("go")
+    finished:await()
+    local turns_sent = mock:turns()
+    assert.equal(2, #turns_sent)
+    local first_tool
+    for _, message in ipairs(turns_sent[1].body.messages) do
+        if message.role == "tool" then
+            first_tool = message.content
+        end
+    end
+    assert.is_true(#first_tool > 30000)
+    local messages = agent.messages()
+    assert.equal("done", agent.last_answer(messages))
+    assert.is_nil(agent.last_error(messages))
+    local tool
+    for _, message in ipairs(messages) do
+        if message.type == "tool" then
+            tool = message.content
+        end
+    end
+    assert.truthy(tool:find("[... tool result middle pruned ...]", 1, true))
+    assert.is_true(#tool < 6000)
+end)
+
+it("makes a summary request smaller when the model says it is too long", { timeout = 20 }, function()
+    local compacting = {}
+    local mock = server.start(function(request)
+        if server.summarising(request) then
+            compacting[#compacting + 1] = request
+            if #compacting == 1 then
+                return server.status(400, '{"error":{"message":"This model\'s maximum context length exceeded"}}')
+            end
+            return server.text("SUMMARY OF EARLIER WORK")
+        end
+        return server.text("done")
+    end)
+    seeded()
+    agent.provider(mock.url, 4000)
+    uji.model.use({ provider = "test", model = "m" })
+    assert.is_true(app.agent:fold(app.agent:keep_recent()))
+    assert.is_true(#compacting >= 2, "requests sent: " .. #compacting)
+    assert.is_true(#compacting[1].raw > #compacting[2].raw, "the second summary request is smaller")
+    local stored = app.session:entries()
+    assert.equal("compaction", stored[#stored].message.type)
+    assert.truthy(stored[#stored].message.summary:find("SUMMARY OF EARLIER WORK", 1, true))
+end)
+
+it("stops asking for summaries after three failures and starts over after one works", { timeout = 20 }, function()
+    local compacting = 0
+    local failing = true
+    local mock = server.start(function(request)
+        if server.summarising(request) then
+            compacting = compacting + 1
+            if failing then
+                return server.status(400, '{"error":{"message":"bad request"}}')
+            end
+            return server.text("SUMMARY OF EARLIER WORK")
+        end
+        return server.text("done")
+    end)
+    seeded()
+    agent.provider(mock.url, 1000)
+    uji.model.use({ provider = "test", model = "m" })
+    assert.is_false(app.agent:fold(app.agent:keep_recent()))
+    assert.is_false(app.agent:fold(app.agent:keep_recent()))
+    assert.is_false(app.agent:fold(app.agent:keep_recent()))
+    assert.equal(3, app.agent.compaction_failures)
+    assert.is_true(app.agent:compaction_blocked())
+    local before = compacting
+    assert.is_false(app.agent:compact_if_needed())
+    assert.equal(before, compacting, "a blocked compaction asks the model nothing")
+    failing = false
+    assert.is_true(app.agent:fold(app.agent:keep_recent()))
+    assert.equal(0, app.agent.compaction_failures)
+    assert.is_false(app.agent:compaction_blocked())
 end)
 
 it("reports the context the provider counted", { timeout = 10 }, function()
@@ -724,7 +853,7 @@ it("does not remember a stopped manual compaction", { timeout = 20 }, function()
     end)
     assert.is_true(app.agent:interrupt())
     assert.is_nil(app.agent.compaction)
-    assert.is_falsy(app.agent.skipped_compaction)
+    assert.is_falsy(app.agent.skip_compaction)
 end)
 
 it("brings the compacted marker into view", { size = { 80, 12 }, timeout = 20 }, function()

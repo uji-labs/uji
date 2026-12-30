@@ -106,6 +106,12 @@ function Session:messages()
     end)
 end
 
+function Session:replace(entry, message)
+    entry.message = message
+    self.store.db:exec("UPDATE messages SET data = ? WHERE id = ?", { encode(message), entry.id })
+    ESTIMATES[self] = nil
+end
+
 function Session:last_seq()
     local stored = self:entries()
     return #stored > 0 and stored[#stored].seq or 0

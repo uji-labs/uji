@@ -4,7 +4,7 @@ local list = require("uji.utils.list")
 local plugin = require("uji.core.plugin")
 local sys = require("uji.sys")
 
-local MAX_RESERVE = 20000
+local RESERVE_HEADROOM = 32768
 local EFFORTS = { "off", "minimal", "low", "medium", "high", "xhigh", "max" }
 local DEFAULT_EFFORTS = { "off", "minimal", "low", "medium", "high" }
 
@@ -155,7 +155,8 @@ function Provider:budget(id)
     if not window then
         return nil
     end
-    local reserve = math.min(found and found.output or MAX_RESERVE, window - math.floor(window / 4))
+    local reserve = math.max(window - math.floor(window * 9 / 10), RESERVE_HEADROOM)
+    reserve = math.min(reserve, math.floor(window / 2))
     return { window = window, reserve = reserve }
 end
 

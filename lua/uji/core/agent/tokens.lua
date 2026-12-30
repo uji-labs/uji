@@ -2,7 +2,7 @@ local images = require("uji.core.images")
 
 local M = {}
 
-local CHARS_PER_TOKEN = 4
+local CHARS_PER_TOKEN = 3.5
 
 local function chars(text)
     if not text then
@@ -29,7 +29,7 @@ function M.text(message)
 end
 
 function M.estimate(text)
-    return math.floor(chars(text) / CHARS_PER_TOKEN)
+    return math.ceil(chars(text) / CHARS_PER_TOKEN)
 end
 
 function M.weigh(message)
@@ -44,7 +44,7 @@ function M.weigh(message)
     for _, image in ipairs(message.images or {}) do
         pictures = pictures + images.tokens(image)
     end
-    return math.floor(count / CHARS_PER_TOKEN) + pictures
+    return math.ceil(count / CHARS_PER_TOKEN) + pictures
 end
 
 function M.last_compaction(stored)

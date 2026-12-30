@@ -11,6 +11,7 @@ local list = require("uji.utils.list")
 local model = require("uji.core.model")
 local notices = require("uji.core.notices")
 local process = require("uji.core.system.process")
+local prune = require("uji.core.agent.prune")
 local suggestions = require("uji.core.suggestions")
 local sys = require("uji.sys")
 local task = require("uji.core.task")
@@ -20,6 +21,7 @@ local view = require("uji.core.agent.view")
 
 local APPROVAL_TIMEOUT = 300
 local KEEP_CEILING_FRACTION = 4
+local MAX_COMPACTION_FAILURES = 3
 local STOPPED = "error: uji stopped before this tool returned a result"
 local WHILE_RUNNING = "error: interrupted by the user while this tool ran"
 local BEFORE_RUNNING = "error: interrupted by the user before this tool ran"
@@ -73,6 +75,9 @@ function Agent:init(session)
     self.queue = {}
     self.state = "idle"
     self.compaction = nil
+    self.compaction_failures = 0
+    self.compaction_model = nil
+    self.skip_compaction = nil
     self.instructions = instructions.section(session.directory)
     self.confirm = function()
         return false
@@ -123,7 +128,7 @@ function Agent:finish(turn)
     event.emit("tool_progress", {})
     event.emit("status_changed", {})
     if turn then
-        self.skipped_compaction = nil
+        self.skip_compaction = nil
         event.emit("turn_finished", {})
     end
 end
@@ -554,11 +559,12 @@ function Agent:fold(keep)
     self:compaction_finished()
     if not (ok and done) then
         local reason = ok and tostring(why) or tostring(done)
-        self.skipped_compaction = true
+        self.compaction_failures = (self.compaction_failures or 0) + 1
         diagnostics.report("compact", { text = reason })
         notices.push("could not compact; sending the full context (" .. reason .. ")")
         return false
     end
+    self.compaction_failures = 0
     if done.usage then
         self.session:add_cost(done.usage)
     end
@@ -568,8 +574,48 @@ function Agent:fold(keep)
     return true
 end
 
+function Agent:compaction_key()
+    return (model.current.id or "") .. "/" .. (model.current.model or "")
+end
+
+function Agent:compaction_blocked()
+    local key = self:compaction_key()
+    if self.compaction_model == nil then
+        self.compaction_model = key
+    elseif self.compaction_model ~= key then
+        self.compaction_model = key
+        self.compaction_failures = 0
+    end
+    return (self.compaction_failures or 0) >= MAX_COMPACTION_FAILURES
+end
+
+function Agent:prune()
+    local changed = false
+    for _, entry in ipairs(self.session:entries()) do
+        local message = entry.message
+        if message.type == "tool" then
+            local trimmed = prune.content(message.content)
+            if trimmed then
+                message.content = trimmed
+                self.session:replace(entry, message)
+                changed = true
+            end
+        end
+    end
+    return changed
+end
+
+function Agent:recover()
+    local pruned = self:prune()
+    local folded = false
+    if self:needs_compaction() and not self.skip_compaction and not self:compaction_blocked() then
+        folded = self:fold(self:keep_recent_now())
+    end
+    return pruned or folded
+end
+
 function Agent:compact_if_needed()
-    if self.skipped_compaction then
+    if self.skip_compaction or self:compaction_blocked() then
         return false
     end
     if not self:needs_compaction() then
@@ -637,7 +683,7 @@ function Agent:interrupt()
     end
     if self.compaction and not self.turn then
         self.compaction.cancelled = true
-        self.skipped_compaction = self:queued()
+        self.skip_compaction = self:queued()
         if self.task then
             self.task:cancel()
         end

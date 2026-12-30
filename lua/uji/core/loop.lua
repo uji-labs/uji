@@ -120,26 +120,31 @@ end
 
 function Loop:generate()
     local attempt = 0
+    local recovered = false
     while true do
         local answer, failure = self:call()
         if answer then
             return answer
         end
-        if attempt >= RETRY_ATTEMPTS or not retryable(failure) then
+        if not recovered and model.overflow(failure) and self.agent:recover() then
+            recovered = true
+            self.messages = view.build(self.agent.session:entries())
+        elseif attempt >= RETRY_ATTEMPTS or not retryable(failure) then
             self.agent:failed(describe(failure))
             return nil
+        else
+            local wait = failure.retry_after and math.min(failure.retry_after, MAX_RETRY_AFTER) or backoff(attempt)
+            attempt = attempt + 1
+            local reason = text.clip(describe(failure):match("[^\n]*"), REASON_WIDTH)
+            self.agent:restarted(attempt, RETRY_ATTEMPTS, math.floor(wait), reason)
+            sys.sleep(wait)
         end
-        local wait = failure.retry_after and math.min(failure.retry_after, MAX_RETRY_AFTER) or backoff(attempt)
-        attempt = attempt + 1
-        local reason = text.clip(describe(failure):match("[^\n]*"), REASON_WIDTH)
-        self.agent:restarted(attempt, RETRY_ATTEMPTS, math.floor(wait), reason)
-        sys.sleep(wait)
     end
 end
 
 function Loop:compact()
     local agent = self.agent
-    if agent.skipped_compaction or not agent:needs_compaction() then
+    if agent.skip_compaction or agent:compaction_blocked() or not agent:needs_compaction() then
         return
     end
     if agent:fold(agent:keep_recent_now()) then

@@ -26,6 +26,14 @@ function M.removed(list, at)
     return out
 end
 
+function M.sliced(list, from, to)
+    local out = {}
+    for index = from, to or #list do
+        out[#out + 1] = list[index]
+    end
+    return out
+end
+
 function M.extended(list, more)
     local out = {}
     for index, value in ipairs(list) do
