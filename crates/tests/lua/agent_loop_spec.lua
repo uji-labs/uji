@@ -588,6 +588,60 @@ it("asks for no more reply than the window has left", { timeout = 20 }, function
     assert.is_true(mock.requests[1].body.max_output_tokens < 1000)
 end)
 
+it("leaves headroom under the window for the token estimate", { timeout = 20 }, function()
+    local mock = agent.serve(function()
+        return server.text("done")
+    end)
+    uji.provider.add({
+        id = "test",
+        name = "Test",
+        api = uji.api.responses(),
+        base_url = mock.url .. "/v1",
+        models = { { id = "m", context = 20000, output = 15000 } },
+    })
+    uji.model.use({ provider = "test", model = "m" })
+    app.session:append({ type = "user", text = string.rep("a", 20000) })
+    require("uji.core.task").spawn_in({ session = app.session }, function()
+        require("uji.core.model").stream({
+            system = "",
+            messages = { { type = "user", text = "hi" } },
+            tools = {},
+            effort = "off",
+            max_output = 15000,
+            cache = "off",
+        })
+    end)
+    wait.eventually(function()
+        return #mock.requests > 0
+    end)
+    assert.equal(20000 - 5000 - math.floor(5000 / 8), mock.requests[1].body.max_output_tokens)
+end)
+
+it("asks the summariser for no more than its window has left", { timeout = 20 }, function()
+    local mock = agent.serve(function()
+        return server.text("done")
+    end)
+    uji.provider.add({
+        id = "test",
+        name = "Test",
+        api = uji.api.responses(),
+        base_url = mock.url .. "/v1",
+        models = { { id = "m", context = 20000, output = 15000 } },
+    })
+    uji.model.use({ provider = "test", model = "m" })
+    require("uji.core.task").spawn_in({ session = app.session }, function()
+        require("uji.core.model").generate({
+            system = "",
+            messages = { { type = "user", text = string.rep("a", 60000) } },
+            standalone = true,
+        })
+    end)
+    wait.eventually(function()
+        return #mock.requests > 0
+    end)
+    assert.equal(20000 - 15000 - math.floor(15000 / 8), mock.requests[1].body.max_output_tokens)
+end)
+
 it("tells how much of the window the conversation may use", function()
     local mock = agent.serve(function()
         return server.text("done")

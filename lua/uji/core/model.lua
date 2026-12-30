@@ -6,9 +6,11 @@ local images = require("uji.core.images")
 local ito = require("ito")
 local sys = require("uji.sys")
 local task = require("uji.core.task")
+local tokens = require("uji.core.agent.tokens")
 
 local DEFAULT_MAX_OUTPUT = 8192
 local NOT_CONFIGURED = "no provider is configured - run /login to set one up"
+local HEADROOM_DIVISOR = 8
 
 local RANK = {}
 for index, name in ipairs(catalog.EFFORTS) do
@@ -203,10 +205,11 @@ function M.stream(request, reply)
     request.ctx = task.ctx()
     request.provider = { id = provider.id, base_url = current.base_url or "" }
     local session = request.ctx.session
-    local window = M.window()
-    if session and window and not request.standalone then
-        local room = math.max(window - session:used_tokens(), 1)
-        request.max_output = math.min(request.max_output or room, room)
+    local budget = measured()
+    if session and budget and not request.standalone then
+        local used = session:used_tokens()
+        local room = math.max(budget.window - used - math.floor(used / HEADROOM_DIVISOR), 1)
+        request.max_output = math.min(request.max_output or budget.reserve, budget.reserve, room)
     end
     if request.reasoning == nil then
         request.reasoning = current.reasoning
@@ -231,13 +234,22 @@ function M.stream(request, reply)
 end
 
 function M.generate(opts)
+    local max_output = math.min(DEFAULT_MAX_OUTPUT, M.max_output())
+    local window = M.window()
+    if window then
+        local prompt = tokens.estimate(opts.system or "")
+        for _, message in ipairs(opts.messages or {}) do
+            prompt = prompt + tokens.weigh(message)
+        end
+        max_output = math.min(max_output, math.max(window - prompt - math.floor(prompt / HEADROOM_DIVISOR), 1))
+    end
     return M.stream({
         model = M.current.model,
         system = opts.system,
         messages = opts.messages,
         tools = {},
         effort = M.nearest(M.current.efforts, "off"),
-        max_output = math.min(DEFAULT_MAX_OUTPUT, M.max_output()),
+        max_output = max_output,
         cache = "off",
         standalone = opts.standalone,
     })
