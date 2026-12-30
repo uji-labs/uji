@@ -28,16 +28,6 @@ local function trim(text)
     return (text:gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
-local function provider(message)
-    return { kind = "provider", message = message }
-end
-
-local function truncated_call(name)
-    return provider(
-        "the reply was cut off while calling `" .. name .. "`, so its arguments are incomplete - raise " .. "the model's max output"
-    )
-end
-
 function M.status_error(response)
     local status = response.status
     local message = M.clip(trim(response.body), MAX_ERROR_BODY)
@@ -121,10 +111,9 @@ function Parts:tool_calls()
     end)
     local calls = {}
     for _, call in ipairs(self.calls) do
-        if self.hit_limit and incomplete(call.arguments) then
-            return nil, truncated_call(call.name)
+        if not (self.hit_limit and incomplete(call.arguments)) then
+            calls[#calls + 1] = { id = call.id, name = call.name, arguments = call.arguments, signature = call.signature }
         end
-        calls[#calls + 1] = { id = call.id, name = call.name, arguments = call.arguments, signature = call.signature }
     end
     return calls
 end
@@ -146,12 +135,6 @@ end
 local function finished(state)
     if not state.complete then
         return { kind = "http", message = "the provider closed the stream before the reply finished" }
-    end
-end
-
-local function settle(state, calls)
-    if #calls == 0 and state.hit_limit then
-        return provider("response hit the model's output limit and was cut off")
     end
 end
 
@@ -216,11 +199,8 @@ local function attempt(spec, reply, encoding)
     if problem then
         return nil, problem
     end
-    local calls, cut = state:tool_calls()
-    if not calls then
-        return nil, cut
-    end
-    problem = settle(state, calls) or spec.settle and spec.settle(state, calls)
+    local calls = state:tool_calls()
+    problem = spec.settle and spec.settle(state, calls)
     if problem then
         return nil, problem
     end

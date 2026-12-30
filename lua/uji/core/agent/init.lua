@@ -519,11 +519,14 @@ function Agent:keep_recent_now()
     return math.max(math.min(self:keep_recent(), math.floor(used / KEEP_CEILING_FRACTION)), 1)
 end
 
-function Agent:needs_compaction()
+function Agent:needs_compaction(force)
     if not context.compaction.enabled or loop_provider() then
         return false
     end
     local budget = self:budget()
+    if force then
+        return budget ~= nil
+    end
     return budget ~= nil and self.session:used_tokens() >= model.usable(budget)
 end
 
@@ -605,10 +608,10 @@ function Agent:prune()
     return changed
 end
 
-function Agent:recover()
+function Agent:recover(force)
     local pruned = self:prune()
     local folded = false
-    if self:needs_compaction() and not self.skip_compaction and not self:compaction_blocked() then
+    if self:needs_compaction(force) and not self.skip_compaction and not self:compaction_blocked() then
         folded = self:fold(self:keep_recent_now())
     end
     return pruned or folded

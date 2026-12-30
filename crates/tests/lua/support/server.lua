@@ -132,10 +132,10 @@ function M.events(chunks)
     return { lines = lines }
 end
 
-function M.text(value)
+function M.text(value, reason)
     return M.events({
         {
-            choices = { { index = 0, delta = { content = value }, finish_reason = "stop" } },
+            choices = { { index = 0, delta = { content = value }, finish_reason = reason or "stop" } },
             usage = { prompt_tokens = 10, completion_tokens = 2 },
         },
     })

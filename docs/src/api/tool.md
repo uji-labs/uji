@@ -15,6 +15,7 @@ Registers a tool the model can call, or replaces the tool with the same name.
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `description` | string | no | What the tool does. The model reads this to decide when to call it. |
+| `guidance` | string | no | Extra instructions for using the tool well. While the tool is available, the system prompt adds them under `## <name>`. |
 | `parameters` | table | no | A JSON Schema for the arguments, written as a Lua table. |
 | `run` | function | yes | Runs the call. See below. |
 | `resolve` | function | no | Receives the arguments before the policy is checked and returns the ones to use from then on, or `nil` and an error message, which becomes the result. |
@@ -55,8 +56,8 @@ first one. A batch with a sequential tool asks and runs each call in turn, so
 its approvals see what the call before it did.
 
 Raises an error when `run` is missing, `policy` is not one of the three
-values, `subject` is neither a string nor a function, or `execution` is neither
-`"sequential"` nor `"parallel"`.
+values, `subject` is neither a string nor a function, `guidance` is not a
+string, or `execution` is neither `"sequential"` nor `"parallel"`.
 
 ```lua
 uji.tool.add("branch", {

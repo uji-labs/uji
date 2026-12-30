@@ -6,13 +6,13 @@ local ui = require("uji.core.ui")
 
 local M = {}
 
-function M.provider(url, context)
+function M.provider(url, context, output)
     uji.provider.add({
         id = "test",
         name = "Test",
         api = uji.api.openai(),
         base_url = url .. "/v1",
-        models = { { id = "m", context = context, output = 1000 } },
+        models = { { id = "m", context = context, output = output or 1000 } },
     })
 end
 
@@ -65,7 +65,7 @@ function M.messages()
 end
 
 function M.run(opts)
-    M.provider(opts.url, opts.context or 100000)
+    M.provider(opts.url, opts.context or 100000, opts.output)
     uji.model.use({ provider = "test", model = "m" })
     app.session:rename("test")
     for _, message in ipairs(opts.history or {}) do

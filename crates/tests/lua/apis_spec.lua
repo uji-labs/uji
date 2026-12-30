@@ -660,6 +660,7 @@ local function stream(api, case_request)
                     tool_calls = array(answer.tool_calls),
                     usage = answer.usage or null,
                     replay = answer.replay or null,
+                    hit_limit = answer.hit_limit,
                 },
             }
         end,

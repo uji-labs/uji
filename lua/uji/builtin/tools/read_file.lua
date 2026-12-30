@@ -75,6 +75,11 @@ uji.tool.add("read_file", {
         .. "in pages; when there is more, the output ends with the offset to continue from. The line "
         .. "numbers are display only - never include them in `edit_file` arguments. PNG, JPEG, GIF "
         .. "and WebP files come back as images you can see.",
+    guidance = "Use `read_file` to inspect text files, never `cat`, `head`, `tail` or `sed -n`. Read a file before "
+        .. "editing or quoting it. Results carry line numbers as `NNN| `; they are display only, so never copy "
+        .. "them into `edit_file` arguments. Long files come back in pages and say where to continue: read the "
+        .. "region you need with `offset` and `limit` instead of assuming the rest. When you do not know which "
+        .. "file holds something, search first. Image files come back as images you can see.",
     parameters = {
         type = "object",
         properties = {

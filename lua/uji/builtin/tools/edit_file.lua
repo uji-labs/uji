@@ -71,6 +71,11 @@ uji.tool.add("edit_file", {
         .. "`replace_all` is true - include a few surrounding lines to make it unique. Do not include "
         .. "the `NNN| ` line-number prefixes that read_file adds. To delete code, pass an empty "
         .. "`new_string`.",
+    guidance = "Use `edit_file` for every change to an existing file. Copy `old_string` byte for byte from the "
+        .. "file's current text, including indentation and newlines; include a few surrounding lines when the "
+        .. "snippet would otherwise match more than once. Keep each edit to one focused change. If it says the "
+        .. "snippet was not found, read the region again and copy it exactly instead of guessing. An empty "
+        .. "`new_string` deletes the snippet; `replace_all` replaces every match.",
     parameters = {
         type = "object",
         properties = {

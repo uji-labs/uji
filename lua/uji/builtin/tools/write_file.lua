@@ -13,6 +13,9 @@ uji.tool.add("write_file", {
     description = "Write a file from scratch, creating parent directories as needed. This replaces the entire "
         .. "file, so use it for new files only. To change an existing file use `edit_file` instead - "
         .. "overwriting loses everything you did not include.",
+    guidance = "Use `write_file` for new files, or when you deliberately rewrite a whole file from scratch. It "
+        .. "creates parent directories and overwrites the entire file; to change part of an existing file use "
+        .. "`edit_file` so everything else stays untouched.",
     parameters = {
         type = "object",
         properties = {

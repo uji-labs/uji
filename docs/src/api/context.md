@@ -51,7 +51,9 @@ local names = uji.context.list()
 
 Sets how long the provider caches the conversation, and when uji compacts.
 When the conversation grows past the model's context window minus a reserve,
-uji summarises older messages before the next turn.
+uji summarises older messages before the next turn. If a reply stops at an
+output limit uji lowered to fit the remaining window, uji compacts older
+messages and sends the request once more.
 
 | Key | Meaning | Default |
 |---|---|---|

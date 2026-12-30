@@ -44,9 +44,13 @@ function M.add(name, spec)
     if spec.execution ~= nil and EXECUTION[spec.execution] == nil then
         error("execution must be sequential or parallel", 2)
     end
+    if spec.guidance ~= nil and type(spec.guidance) ~= "string" then
+        error("guidance must be a string", 2)
+    end
     return M.registry:add(name, {
         name = name,
         description = spec.description or "",
+        guidance = spec.guidance,
         parameters = spec.parameters,
         resolve = spec.resolve,
         subject = subject,
@@ -139,6 +143,7 @@ function M.specs(only)
             out[#out + 1] = {
                 name = name,
                 description = tool.description,
+                guidance = tool.guidance,
                 parameters = tool.parameters or sys.json.decode("{}"),
             }
         end

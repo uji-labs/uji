@@ -28,6 +28,9 @@ end
 uji.tool.add("job_output", {
     description = "Read what a background job printed since the last time you read it, with its status and exit "
         .. "code. uji sends you a job's output when the job ends, so do not sleep or loop waiting.",
+    guidance = "Read what a background job printed since your last read, with its status and exit code. uji sends "
+        .. "you a notice when a job ends, so do not sleep or poll for one: keep working on independent steps and "
+        .. "read the output when you need it. Before your final answer, collect the output of still-relevant jobs.",
     parameters = PARAMETERS,
     subject = subject,
     policy = "allow",
@@ -40,6 +43,7 @@ uji.tool.add("job_output", {
 
 uji.tool.add("stop_job", {
     description = "Stop a background job that is still running.",
+    guidance = "Stop a background job once it no longer matters, such as a dev server or watch build you started " .. "and no longer need.",
     parameters = PARAMETERS,
     subject = subject,
     policy = "allow",

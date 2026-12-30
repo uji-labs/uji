@@ -14,6 +14,8 @@ uji.tool.add("docs", {
         .. "themes, plugins and slash commands, as of the uji that is running. Without `page`, lists every "
         .. "page. Read it only when the person asks you to change how uji itself works, not for the project "
         .. "being worked on.",
+    guidance = "Read uji's own reference only when the user asks you to change uji itself, not while working on "
+        .. "the user's project. Call it without `page` to list every page, then read the page you need.",
     parameters = {
         type = "object",
         properties = {

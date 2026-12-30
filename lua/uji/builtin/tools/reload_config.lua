@@ -36,6 +36,9 @@ local spec = {
     description = "Reload uji so that a change to its config takes effect. uji restarts on this conversation when "
         .. "your turn ends, reads the config again, and then tells you which notices loading it raised, such as an "
         .. "error in init.lua. Call it after you change the config, then end your turn.",
+    guidance = "Call this after you change uji's config. Tell the user in one line that uji will reload, then end "
+        .. "your turn; uji restarts on this conversation when the turn ends and reports which notices loading the "
+        .. "config raised. If the config raised an error, fix it before anything else.",
     parameters = { type = "object", properties = {}, additionalProperties = false },
     subject = "config",
     policy = "allow",

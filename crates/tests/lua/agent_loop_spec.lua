@@ -125,15 +125,54 @@ it("runs a call whose arguments carry a stray closing character", { timeout = 10
     assert.equal("ok", agent.last_answer(messages))
 end)
 
-it("reports a reply the output limit cut off", { timeout = 10 }, function()
+it("keeps a reply the output limit cut off", { timeout = 10 }, function()
+    local mock = agent.serve(function()
+        return server.text("half of ", "length")
+    end)
+    agent.allow_all()
+    local notices = {}
+    uji.on("notice", function(notice)
+        notices[#notices + 1] = notice.text
+    end)
+    local messages = run(mock.url)
+    assert.equal(1, #mock:turns())
+    assert.equal("half of ", agent.last_answer(messages))
+    assert.equal(nil, agent.last_error(messages))
+    assert.equal("the reply hit the model's output limit", notices[1])
+end)
+
+it("drops a tool call the output limit cut off", { timeout = 10 }, function()
     local mock = agent.serve(function()
         return server.tool_calls(0, { { "read_file", '{"path": "notes.txt"' } }, "length")
     end)
     agent.allow_all()
     local messages = run(mock.url)
-    local last = messages[#messages]
-    assert.equal("error", last.type)
-    assert.is_true(last.text:find("cut off while calling `read_file`", 1, true) ~= nil, last.text)
+    assert.equal(1, #mock:turns())
+    assert.same({}, agent.tool_results(messages))
+    assert.equal(nil, agent.last_error(messages))
+end)
+
+it("compacts and asks again when the window lowered the output cap the reply hit", { timeout = 20 }, function()
+    local mock = agent.serve(function(round)
+        if round == 0 then
+            return server.text("cut", "length")
+        end
+        return server.text("done")
+    end)
+    local history = {}
+    for _ = 1, 28 do
+        history[#history + 1] = { type = "user", text = string.rep("x", 10000) }
+        history[#history + 1] = { type = "assistant", text = string.rep("y", 10000) }
+    end
+    local messages = agent.run({ url = mock.url, context = 200000, output = 20000, history = history })
+    local turns = mock:turns()
+    assert.equal(2, #turns)
+    assert.is_true(compacted(mock))
+    assert.is_true(turns[1].body.max_tokens < 20000, "the first request should have a lowered output cap")
+    assert.equal(20000, turns[2].body.max_tokens)
+    assert.is_true(turns[2].body.messages[2].content:find("Summary of the earlier part of this conversation:", 1, true) ~= nil)
+    assert.equal("done", agent.last_answer(messages))
+    assert.equal(nil, agent.last_error(messages))
 end)
 
 it("steers a turn with a message sent during it", { timeout = 15 }, function()

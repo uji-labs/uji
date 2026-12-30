@@ -207,7 +207,7 @@ function OpenAI:finished(parts)
 end
 
 function OpenAI:settle(parts, calls)
-    if #calls == 0 and not parts:has_text() then
+    if #calls == 0 and not parts:has_text() and not parts.hit_limit then
         return { kind = "provider", message = "empty response" }
     end
 end

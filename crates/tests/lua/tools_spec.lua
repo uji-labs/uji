@@ -61,6 +61,27 @@ it("names the tools it can call in the system prompt", { timeout = 20 }, functio
     assert.is_true(system:find("ask_user, docs, edit_file, job_output, read_file, run_command, stop_job, write_file", 1, true) ~= nil)
 end)
 
+it("adds a tool's guidance to the system prompt while the tool is there", { timeout = 20 }, function()
+    app.attach(app.session)
+    local system = app.agent:prompt("hello")
+    assert.is_true(system:find("## read_file\n\nUse `read_file`", 1, true) ~= nil)
+    uji.tool.add("sample", {
+        description = "Sample.",
+        guidance = "Call it twice.",
+        run = function()
+            return "ok"
+        end,
+    })
+    system = app.agent:prompt("hello")
+    assert.is_true(system:find("## sample\n\nCall it twice.", 1, true) ~= nil)
+    uji.tool.remove("sample")
+    system = app.agent:prompt("hello")
+    assert.is_nil(system:find("## sample", 1, true))
+    assert.has_error(function()
+        uji.tool.add("bad", { guidance = 3, run = function() end })
+    end)
+end)
+
 it("reads uji's own reference and lists its pages", { timeout = 20 }, function()
     local docs = tool.get("docs")
     assert.is_true(docs ~= nil)

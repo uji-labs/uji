@@ -3,6 +3,12 @@ uji.tool.add("ask_user", {
         .. "something only they know, such as which backend, which url, or which of two files. Pass options when the "
         .. "answer is one of a few choices, best first, each with a label and a description of what it means, and leave "
         .. "them out when the person should type the answer.",
+    guidance = "Ask only when you are blocked on a decision that is genuinely the user's: something you cannot "
+        .. "settle from the request, the code, the config or a sensible default. Give the answers to choose "
+        .. "between, the one you would pick first, each with a label and a line on what it means; leave the "
+        .. "options out when the user should type the answer. The person can always write their own answer, so "
+        .. "never pass a choice like `Other`. Do not ask what you could find out yourself, and do not ask whether "
+        .. "to go ahead once the task is clear.",
     subject = function(args)
         return type(args) == "table" and type(args.question) == "string" and args.question or "a question"
     end,

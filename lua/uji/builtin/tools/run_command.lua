@@ -20,6 +20,11 @@ uji.tool.add("run_command", {
         .. "background instead of being stopped. A background job keeps running while you end your turn, and "
         .. "uji sends you its output when it ends, so do not sleep or poll for it. Stop a job with "
         .. "`stop_job`.",
+    guidance = "Check the exit code and read the command's output before assuming it worked; a non-zero exit code "
+        .. "or an error line is a failure to investigate. Pass flags that avoid interactive prompts, because the "
+        .. "command cannot answer them. Use `run_in_background` for a dev server, a watch build or anything you "
+        .. "do not need to wait for, then keep working on independent steps instead of sleeping or polling. Do "
+        .. "not use shell commands to read or change files when a file tool does the job.",
     parameters = {
         type = "object",
         properties = {

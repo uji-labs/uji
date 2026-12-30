@@ -139,7 +139,8 @@ The reply table has four functions:
 - `reply.text(delta)` streams answer text.
 - `reply.reasoning(delta)` streams reasoning text.
 - `reply.done(answer)` finishes the call. `answer` has `text`, and optionally
-  `reasoning`, `tool_calls`, `usage` and `replay`. Each tool call has `id`,
+  `reasoning`, `tool_calls`, `usage`, `replay` and `hit_limit`, which is `true`
+  when the model stopped at its output limit. Each tool call has `id`,
   `name` and `arguments`, where `arguments` is a JSON string, and may have a
   `signature`. `usage` has `input`, `output`, `cache_read` and `cache_write`.
 - `reply.fail(failure)` ends the call with an error. `failure.kind` is
@@ -201,8 +202,12 @@ uji ends the call with a failure in these cases:
 - No data arrives for 120 seconds.
 - The stream ends before `parts:finish()`. A provider that never says it
   finished can call `parts:finish()` from `finished`.
-- A tool call's `arguments` are not complete JSON.
-- The model hit its output limit and made no tool calls.
+- `finished` or `settle` returns a failure, such as the `empty response` of the
+  built-in APIs when the model sent neither text nor a tool call.
+
+When the model stopped at its output limit, the answer still completes with
+`hit_limit = true`. A tool call whose `arguments` are not complete JSON is left
+out of `tool_calls`, so a call the limit cut off is never run.
 
 ```lua
 local Plain = uji.class()

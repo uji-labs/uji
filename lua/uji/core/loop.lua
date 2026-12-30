@@ -3,6 +3,7 @@ local executor = require("uji.core.executor")
 local json = require("uji.utils.json")
 local list = require("uji.utils.list")
 local model = require("uji.core.model")
+local notices = require("uji.core.notices")
 local sys = require("uji.sys")
 local text = require("ito").text
 local tool = require("uji.core.tool")
@@ -121,12 +122,22 @@ end
 function Loop:generate()
     local attempt = 0
     local recovered = false
+    local rerun = false
     while true do
         local answer, failure = self:call()
         if answer then
-            return answer
-        end
-        if not recovered and model.overflow(failure) and self.agent:recover() then
+            if answer.hit_limit and answer.lowered and not rerun and self.agent:recover(true) then
+                if answer.usage then
+                    self.agent:usage(answer.usage)
+                end
+                rerun = true
+                self.agent:clear_stream()
+                self.messages = view.build(self.agent.session:entries())
+                notices.push("the reply hit the output limit; trying again")
+            else
+                return answer
+            end
+        elseif not recovered and model.overflow(failure) and self.agent:recover() then
             recovered = true
             self.messages = view.build(self.agent.session:entries())
         elseif attempt >= RETRY_ATTEMPTS or not retryable(failure) then
@@ -300,6 +311,14 @@ function Loop:run()
             usage = answer.usage,
         }
         if #calls == 0 then
+            if answer.hit_limit then
+                notices.push("the reply hit the model's output limit")
+            end
+            if message.text == "" then
+                self.agent:clear_stream()
+                self.agent:finish(true)
+                return self.agent:send_queued()
+            end
             if not self.agent:queued() then
                 return self.agent:done(message)
             end

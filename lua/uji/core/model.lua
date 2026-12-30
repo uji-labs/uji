@@ -242,10 +242,15 @@ function M.stream(request, reply)
     request.provider = { id = provider.id, base_url = current.base_url or "" }
     local session = request.ctx.session
     local budget = measured()
+    local lowered
     if session and budget and not request.standalone then
         local prompt = session:used_tokens() + overhead(request)
         local room = math.max(budget.window - prompt - math.floor(prompt / HEADROOM_DIVISOR), 1)
-        request.max_output = math.min(request.max_output or room, room)
+        local wanted = request.max_output or room
+        request.max_output = math.min(wanted, room)
+        if request.max_output < wanted then
+            lowered = request.max_output
+        end
     end
     if request.reasoning == nil then
         request.reasoning = current.reasoning
@@ -257,16 +262,23 @@ function M.stream(request, reply)
     local function stream(...)
         return api:stream(...)
     end
+    local function annotate(answer, failure)
+        if answer and answer.hit_limit and lowered then
+            answer.lowered = lowered
+        end
+        return answer, failure
+    end
+
     local answer, failure = M.call(stream, request, reply)
     if answer or accepts ~= nil or not images.present(request.messages) or not images.refused(failure) then
-        return answer, failure
+        return annotate(answer, failure)
     end
     request.messages = images.prepare(messages, false)
     answer, failure = M.call(stream, request, reply)
     if answer then
         M.set_setting(text_only(current), "no")
     end
-    return answer, failure
+    return annotate(answer, failure)
 end
 
 function M.generate(opts)
