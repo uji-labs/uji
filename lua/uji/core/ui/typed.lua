@@ -16,7 +16,7 @@ function M.spans(ctx, field, styles)
     elseif not covered then
         covered = " "
     end
-    return { { before, styles.text }, { covered, styles.cursor }, { rest, styles.text } }
+    return { { before, styles.text }, { covered, styles.cursor, cursor = true }, { rest, styles.text } }
 end
 
 return M

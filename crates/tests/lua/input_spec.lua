@@ -109,6 +109,25 @@ it("moves up within a multi-line draft before it recalls", function()
     assert.equal(11, ui.composer.line.cursor)
 end)
 
+it("keeps the cursor line in view when the draft is taller than the input", function()
+    local lines = {}
+    for index = 1, 20 do
+        lines[index] = "line " .. index
+    end
+    ui:set_input(table.concat(lines, "\n"))
+    ui:act("insert_newline")
+    screen.typing("last")
+    local shown = table.concat(screen.rows(true), "\n")
+    assert.is_true(shown:find("last", 1, true) ~= nil, shown)
+end)
+
+it("keeps the end of a long wrapped paragraph in view", function()
+    ui:set_input(string.rep("word ", 200))
+    ui:insert("tail")
+    local shown = table.concat(screen.rows(true), "\n")
+    assert.is_true(shown:find("tail", 1, true) ~= nil, shown)
+end)
+
 it("clears a draft with escape and then interrupts", function()
     screen.typing("half written")
     assert.same(NONE, press("esc"))
